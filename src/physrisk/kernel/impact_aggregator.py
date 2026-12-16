@@ -528,7 +528,9 @@ def _run_simulation(
                 # acute/chronic inputs are visited.
                 plan_key = (aggs, qt)
                 assets = (
-                    cap_assets[plan_key] if plan_key in cap_assets else inputs.all_assets
+                    cap_assets[plan_key]
+                    if plan_key in cap_assets
+                    else inputs.all_assets
                 )
                 active_assets: list[Asset] = []
                 for asset in assets:

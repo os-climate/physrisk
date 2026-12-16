@@ -84,14 +84,18 @@ def test_sparse_portfolio_cap_preserves_zero_losses_and_contributors(
             QuantityType.COSTS_INCREASE,
         ):
             for group in ("a", "b"):
-                assert RiskQuantityKey(
-                    quantity=quantity, aggregation_id=group, mitigated=mitigated
-                ) in result
+                assert (
+                    RiskQuantityKey(
+                        quantity=quantity, aggregation_id=group, mitigated=mitigated
+                    )
+                    in result
+                )
             group = inactive.aggregation_id
             key = RiskQuantityKey(quantity=quantity, aggregation_id=group)
-            assert ia.ContributionKey(
-                asset_id=inactive.id, quantity=quantity
-            ) in contributions[mitigated][key]
+            assert (
+                ia.ContributionKey(asset_id=inactive.id, quantity=quantity)
+                in contributions[mitigated][key]
+            )
             if group != "a":
                 np.testing.assert_array_equal(
                     result[key._replace(mitigated=mitigated)].values,

@@ -393,6 +393,9 @@ def _run_simulation(
         inputs.all_acute_impacted_assets,
     )
 
+    cap_assets: dict[tuple[_SimulationAggregators, QuantityType], list[Asset]] = {}
+    asset_metadata: list[tuple[Optional[str], Optional[str]]] = []
+
     # for a batch of events
     for event_start in range(0, n_events, event_batch_sz):
         for aggs in all_aggs:
@@ -478,6 +481,21 @@ def _run_simulation(
                             # aggregated impacts for batch of events for (asset, quantity) combinations - more combinations, but only for the batch
                             aggs.by_asset_batch.aggregate(asset, hazard_type, qt, val)
 
+        # Financial/insurance providers can change asset metadata during sampling.
+        # A zero loss still creates portfolio keys and records contributors.
+        # Fall back to the full cap loop if any asset's metadata has changed.
+        if event_start == 0:
+            asset_metadata = [
+                (asset.id, asset.aggregation_id) for asset in inputs.all_assets_list
+            ]
+        elif cap_assets and any(
+            asset.id != asset_id or asset.aggregation_id != aggregation_id
+            for asset, (asset_id, aggregation_id) in zip(
+                inputs.all_assets_list, asset_metadata
+            )
+        ):
+            cap_assets.clear()
+
         for aggs in all_aggs:
             # chronic impacts applies to revenue loss (not mitigated by insurance):
             for hazard_type in inputs.chronic_hazards_in_scope:
@@ -503,12 +521,27 @@ def _run_simulation(
                 (QuantityType.REVENUE_LOSS, asset_revenue),
                 (QuantityType.COSTS_INCREASE, asset_revenue),
             ]:
-                for asset in inputs.all_assets:
+                # The first batch creates all portfolio keys, including zero losses.
+                # With unchanged metadata, subsequent batches visit only assets
+                # with a loss pool or a cap for which min(0, cap) is not zero.
+                # Pool membership is invariant across batches because the same
+                # acute/chronic inputs are visited.
+                plan_key = (aggs, qt)
+                assets = (
+                    cap_assets[plan_key] if plan_key in cap_assets else inputs.all_assets
+                )
+                active_assets: list[Asset] = []
+                for asset in assets:
+                    key = RiskQuantityKey(quantity=qt, asset=asset)
+                    cap_value = cap[asset]
+                    if event_start == 0 and (
+                        key in aggs.by_asset_batch.aggregation_pools
+                        or not cap_value >= 0
+                    ):
+                        active_assets.append(asset)
                     capped = np.minimum(
-                        aggs.by_asset_batch.aggregation_pools.get(
-                            RiskQuantityKey(quantity=qt, asset=asset), np.array(0.0)
-                        ),
-                        cap[asset],
+                        aggs.by_asset_batch.aggregation_pools.get(key, np.array(0.0)),
+                        cap_value,
                     )
                     aggs.portfolio.aggregate(
                         asset,
@@ -517,6 +550,8 @@ def _run_simulation(
                         capped,
                         slice=(slice(event_start, event_end),),
                     )
+                if event_start == 0:
+                    cap_assets[plan_key] = active_assets
 
         if (event_end // event_batch_sz) % 20 == 0:
             logger.info(f"Processed {event_end} events out of {n_events}.")

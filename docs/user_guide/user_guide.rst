@@ -1,7 +1,7 @@
 User Guide
 ==========
 
-If you are looking for the methodology of Physrisk, please check the `methodology document <methodology.html>`_. If you are looking for library-related information (e.g. conventions, formats, structure) this is in the the User Guide. For information about the different hazard indicator models and vulnerability models, this is split:
+If you are looking for the methodology of Physrisk, please check the :doc:`methodology document </methodology/index>`. If you are looking for library-related information (e.g. conventions, formats, structure) this is in the the User Guide. For information about the different hazard indicator models and vulnerability models, this is split:
 
 * the methodology document contains a summary of the different sources of hazard and vulnerability models and references; however
 * details about how data sets are transformed and used in Physrisk are in the User Guide.
@@ -10,7 +10,7 @@ As an example, consider a hazard indicator data set of wind speed return periods
 
 For developing Physrisk please see also `GitHub Contributing <https://github.com/os-climate/physrisk/blob/main/CONTRIBUTING.md>`_ for how to get set up.
 
-The following sections document the structures and conventions of Physrisk and assumes some familiarity with the calculation of Physical Climate Risk (see `methodology document <methodology.html>`_ introduction).
+The following sections document the structures and conventions of Physrisk and assumes some familiarity with the calculation of Physical Climate Risk (see the methodology :doc:`introduction </methodology/introduction>`).
 
 
 .. toctree::

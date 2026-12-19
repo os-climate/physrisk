@@ -45,7 +45,18 @@ extensions = [
 
 bibtex_bibfiles = ["references.bib"]
 bibtex_default_style = "alpha"
-bibtex_encoding = "latin"
+bibtex_encoding = "utf-8"
+
+# Number figures, tables and (with the numbered methodology toctree) sections,
+# so the methodology's {numref} cross-references read "Fig. 2.1", "Section 2.3".
+numfig = True
+
+# The methodology uses \coloneqq (mathtools), which MathJax 3 does not load by
+# default.
+mathjax3_config = {
+    "loader": {"load": ["[tex]/mathtools"]},
+    "tex": {"packages": {"[+]": ["mathtools"]}},
+}
 
 # Use the outputs already stored in the notebooks rather than re-executing
 # them at build time (matches previous nbsphinx behavior).
@@ -53,7 +64,9 @@ nb_execution_mode = "off"
 
 # Notebooks use $...$ / \(...\) / \[...\] math, which plain CommonMark would
 # otherwise mangle (e.g. \[ is a valid backslash-escape in CommonMark).
-myst_enable_extensions = ["dollarmath", "amsmath"]
+# colon_fence allows ::: directive fences (used for remarks/notes in the
+# methodology), which read better than nested backtick fences around math.
+myst_enable_extensions = ["dollarmath", "amsmath", "colon_fence"]
 
 # Generate GitHub-style #anchor targets for markdown headings up to h4, so
 # in-page tables of contents (e.g. docs/SECURITY-SCANNING.md's) that link to

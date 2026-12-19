@@ -35,7 +35,8 @@ This website contains the documentation for physrisk, a calculation engine for p
       Tutorials and walk-throughs.
 
     .. grid-item-card::  Methodology
-      :link: methodology.html
+      :link: methodology/index
+      :link-type: doc
       :text-align: center
 
       :octicon:`book;5em;sd-text-info`
@@ -102,7 +103,7 @@ Contents
   :maxdepth: 2
 
   getting_started/getting_started.rst
-  methodology
+  methodology/index
   user_guide/user_guide.rst
   api/physrisk
   references.rst

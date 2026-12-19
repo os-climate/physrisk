@@ -1,14 +1,15 @@
-=================================
+:orphan:
+
+..
+    The methodology used to live on this page as an embedded PDF; it is now
+    the methodology/ section. This stub keeps old links to methodology.html
+    working by redirecting to the new location.
+
 Physical climate risk methodology
 =================================
 
-:download:`Download PDF <../methodology/PhysicalRiskMethodology.pdf>`
+.. raw:: html
 
-..
-    In order to display the pdf, it has to be included in the _static directory
-    A symbolic link redirects this to the methodology folder.
+   <meta http-equiv="refresh" content="0; url=methodology/index.html">
 
-.. pdf-include:: _static/PhysicalRiskMethodology.pdf
-   :toolbar: 0
-   :width: 100%
-   :height: 800px
+The methodology has moved to :doc:`methodology/index`.

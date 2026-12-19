@@ -1,21 +1,21 @@
-physrisk.hazard\_models
-===============================
+# physrisk.hazard_models
 
-Submodules
-----------
+## Submodules
 
-physrisk.hazard\_models.core\_hazards
---------------------------------------------
+## physrisk.hazard_models.core_hazards
 
+```{eval-rst}
 .. automodule:: physrisk.hazard_models.core_hazards
    :members:
    :undoc-members:
    :show-inheritance:
+```
 
-Module contents
----------------
+## Module contents
 
+```{eval-rst}
 .. automodule:: physrisk.hazard_models
    :members:
    :undoc-members:
    :show-inheritance:
+```

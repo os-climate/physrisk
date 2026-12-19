@@ -1,10 +1,10 @@
-physrisk.data.static.hazard
-===================================
+# physrisk.data.static.hazard
 
-Module contents
----------------
+## Module contents
 
+```{eval-rst}
 .. automodule:: physrisk.data.static.hazard
    :members:
    :undoc-members:
    :show-inheritance:
+```

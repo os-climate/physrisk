@@ -82,7 +82,15 @@ nb_render_markdown_format = "myst"
 templates_path = ["_templates"]
 # references.ipynb is a standalone utility (converts references.bib to a
 # Word-importable Sources.xml) and is not part of the documentation itself.
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "references.ipynb"]
+# methodology/images/sources holds the editable sources of methodology
+# figures (e.g. a notebook that needs S3 credentials), not pages.
+exclude_patterns = [
+    "_build",
+    "Thumbs.db",
+    ".DS_Store",
+    "references.ipynb",
+    "methodology/images/sources",
+]
 
 # The api/v1 layer (request/response DTOs) and the kernel layer (internal
 # domain types) deliberately reuse names like Asset, Tile, HazardDataRequest

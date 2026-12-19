@@ -34,8 +34,11 @@ LIVE_DATA_NOTEBOOKS = {
 # re-executed automatically: references.ipynb generates a Word-importable
 # Sources.xml with a fresh random GUID per bib entry on every run, so its
 # output is inherently non-reproducible. Run it manually when needed.
+# interp_pixel_is_area.ipynb is the source of a methodology figure; it needs
+# S3 credentials and the hazard package, and is run by hand to regenerate it.
 EXCLUDED_NOTEBOOKS = {
     "references.ipynb",
+    "methodology/images/sources/interp_pixel_is_area.ipynb",
 }
 
 

@@ -37,7 +37,7 @@ challenge, dealt with for example by {cite}`MentaschiEtAl:2016`.
 
 ## Vulnerability models
 
-### Thermal power generation projects
+### Thermal power generating assets
 
 #### Air temperature
 

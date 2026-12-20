@@ -1,4 +1,5 @@
 (sec-introduction)=
+
 # Introduction
 
 The changing climate introduces new risks. These can be grouped into:
@@ -101,9 +102,9 @@ A. *Acute hazard models.*
    Return-period-based approaches offer a significant computational advantage at the expense of the missing
    correlation information. Appropriate use-cases are:
 
-   - when correlation of hazards is not relevant to the calculation, for example when modelling a single asset, or for
+- when correlation of hazards is not relevant to the calculation, for example when modelling a single asset, or for
      certain calculations, such as annual average ground-up loss[^marginal], or
-   - when it is satisfactory to model correlation using a heuristic approach (e.g. when obtaining a rough estimate
+- when it is satisfactory to model correlation using a heuristic approach (e.g. when obtaining a rough estimate
      based on 0% or 100% correlation or some estimated average spatial correlation). This may be used in cases where it
      is desirable to separate low-risk from high risk lending portfolios for example.
 

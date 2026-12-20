@@ -3,8 +3,21 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 
+import codecs
+import dataclasses
 import os
 import sys
+from collections import Counter
+
+import latexcodec  # noqa: F401 - registers the "ulatex" codec (a pybtex dependency)
+import pybtex.plugin
+import sphinxcontrib.bibtex.plugin
+from pybtex.style.formatting.plain import Style as PlainStyle
+from pybtex.style.labels import BaseLabelStyle
+from sphinxcontrib.bibtex.style.referencing import BracketStyle
+from sphinxcontrib.bibtex.style.referencing.author_year import (
+    AuthorYearReferenceStyle,
+)
 
 # sys.path.insert(0, os.path.abspath('.'))
 sys.path.insert(0, os.path.abspath(".."))
@@ -44,8 +57,77 @@ extensions = [
 ]
 
 bibtex_bibfiles = ["references.bib"]
-bibtex_default_style = "alpha"
 bibtex_encoding = "utf-8"
+
+
+# The reference list uses the same author-year labels as citations in the text,
+# e.g. [Dottori et al., 2016], sorted by author then year. Labels that would
+# otherwise clash get a letter after the year (2016a, 2016b).
+def _latex_to_text(text: str) -> str:
+    return codecs.decode(text, "ulatex").replace("{", "").replace("}", "")
+
+
+class _AuthorYearLabelStyle(BaseLabelStyle):
+    def format_labels(self, sorted_entries):
+        labels = [self._label(entry) for entry in sorted_entries]
+        counts = Counter(labels)
+        seen: Counter = Counter()
+        for label in labels:
+            if counts[label] > 1:
+                seen[label] += 1
+                yield label + chr(ord("a") + seen[label] - 1)
+            else:
+                yield label
+
+    @staticmethod
+    def _label(entry) -> str:
+        persons = entry.persons.get("author") or entry.persons.get("editor") or []
+        has_others = any(str(p) == "others" for p in persons)
+        names = [
+            _latex_to_text(" ".join(p.prelast_names + p.last_names))
+            for p in persons
+            if str(p) != "others"
+        ]
+        if not names:
+            who = _latex_to_text(entry.fields.get("title", entry.key))
+        elif len(names) >= 3 or has_others:
+            who = f"{names[0]} et al."
+        else:
+            who = " and ".join(names)
+        return f"{who}, {entry.fields.get('year', 'n.d.')}"
+
+
+class _AuthorYearStyle(PlainStyle):
+    default_label_style = "author_year"
+
+
+pybtex.plugin.register_plugin("pybtex.style.labels", "author_year", _AuthorYearLabelStyle)
+pybtex.plugin.register_plugin("pybtex.style.formatting", "author_year", _AuthorYearStyle)
+bibtex_default_style = "author_year"
+
+
+# Citations are author-year in square brackets, e.g. [Ward et al., 2011]. The
+# default author-year style separates multiple citations with commas, which
+# runs into the comma before the year; use semicolons instead:
+# [Ward et al., 2020; World Resources Institute, 2020].
+def _square_brackets() -> BracketStyle:
+    return BracketStyle(left="[", right="]", sep="; ")
+
+
+@dataclasses.dataclass
+class _AuthorYearSquareStyle(AuthorYearReferenceStyle):
+    bracket_parenthetical: BracketStyle = dataclasses.field(
+        default_factory=_square_brackets
+    )
+    bracket_textual: BracketStyle = dataclasses.field(default_factory=_square_brackets)
+
+
+sphinxcontrib.bibtex.plugin.register_plugin(
+    "sphinxcontrib.bibtex.style.referencing",
+    "author_year_square",
+    _AuthorYearSquareStyle,
+)
+bibtex_reference_style = "author_year_square"
 
 # Number figures, tables and (with the numbered methodology toctree) sections,
 # so the methodology's {numref} cross-references read "Fig. 2.1", "Section 2.3".

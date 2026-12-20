@@ -1,4 +1,5 @@
 (sec-financial-model)=
+
 # Financial model
 
 ## Transmission channels of risk

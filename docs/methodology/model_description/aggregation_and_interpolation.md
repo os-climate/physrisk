@@ -1,6 +1,7 @@
 # Aggregation and spatial interpolation
 
 (sec-aggregation-of-impacts)=
+
 ## Aggregation of impacts
 
 For impacts of the same type, $b$, arising from different events, it is assumed that the impacts are additive, up to a

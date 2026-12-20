@@ -25,7 +25,7 @@ grid point is calculated for periods of 2005 (1995-2015), 2030 (2020-2040), 2040
 
 ## Vulnerability models
 
-### Thermal power generation projects
+### Thermal power generating assets
 
 Water levels in rivers and/or reservoirs are low during droughts. Wet-cooled plants might lose access to cooling water
 or not have sufficient flow rates for cooling effect. The drought module described in

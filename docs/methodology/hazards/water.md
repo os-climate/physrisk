@@ -17,7 +17,7 @@ Aqueduct 4.0 {cite}`KuzmaEtAl:2023`:
 
 ## Vulnerability models
 
-### Thermal power generation projects
+### Thermal power generating assets
 
 In high water-stress areas, decreased water availability, caused either by reduced runoff or increased
 demand/competition, can result in reduction in permitted water withdrawals and/or more stringent water efficiency

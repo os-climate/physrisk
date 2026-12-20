@@ -1,4 +1,5 @@
 (sec-model-overview)=
+
 # Overview
 
 A high-level view of the physical risk modelling framework is shown in {numref}`fig-top-level-view`.
@@ -39,6 +40,7 @@ Physical risk model components.
 ```
 
 (sec-hazard-model)=
+
 ## Hazard model
 
 As described above, one or more hazard models are used to provide the hazard indicators required by vulnerability

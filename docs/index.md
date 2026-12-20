@@ -2,7 +2,7 @@
 
 This website contains the documentation for physrisk, a calculation engine for physical climate risk.
 
-% Icons for the cards: https://sphinx-design.readthedocs.io/en/latest/badges_buttons.html
+% Icons for the cards: <https://sphinx-design.readthedocs.io/en/latest/badges_buttons.html>
 
 ::::{grid} 2
 :gutter: 1

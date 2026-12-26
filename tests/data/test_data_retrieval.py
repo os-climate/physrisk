@@ -113,19 +113,24 @@ class _UnreachableFileSystem(MemoryFileSystem):
     def info(self, path, **kwargs):
         raise ConnectionError("could not connect to endpoint")
 
+    def cat_file(self, path, start=None, end=None, **kwargs):
+        raise ConnectionError("could not connect to endpoint")
+
 
 def test_zarr_reader_raises_underlying_store_error():
     """An error accessing the store should be raised, rather than reported by zarr
-    as 'nothing found'."""
+    as 'nothing found'. The store is opened lazily, so on first access."""
     store = _UnreachableFileSystem().get_mapper("zarr_reader_unreachable/hazard.zarr")
+    reader = ZarrReader(store=store)
     with pytest.raises(ConnectionError):
-        ZarrReader(store=store)
+        reader.array_info("some_array")
 
 
-def test_zarr_reader_missing_store_raises_path_not_found():
+def test_zarr_reader_missing_store_raises_group_not_found():
     store = MemoryFileSystem().get_mapper("zarr_reader_missing/hazard.zarr")
-    with pytest.raises(zarr.errors.PathNotFoundError):
-        ZarrReader(store=store)
+    reader = ZarrReader(store=store)
+    with pytest.raises(zarr.errors.GroupNotFoundError):
+        reader.array_info("some_array")
 
 
 def _test_hazard_model():

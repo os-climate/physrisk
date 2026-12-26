@@ -101,7 +101,7 @@ probability of extremely severe events that is particularly of interest; these a
 aggregated and converted into distributions of change in portfolio value in a given reporting currency. Measures
 describing the loss of value are:
 
-1. Annual Exceedance Probability (AEP): the probability that in a given year the aggregated losses of a portfolio will
+1. Aggregate Exceedance Probability (AEP): the probability that in a given year the aggregated losses of a portfolio will
    exceed a certain value.
 2. Average Annual Loss (AAL): the mean value of the aggregated losses of a portfolio in a given year.
 

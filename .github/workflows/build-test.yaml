@@ -164,6 +164,10 @@ jobs:
         id: sbom
         # yamllint disable-line rule:line-length
         uses: lfreleng-actions/python-sbom-action@ae4aca2ef28d7da4ec95049cc78be43e632d322a  # v0.1.0
+        env:
+          # Scan runtime dependencies only: skip the test/doc/dev groups that
+          # tool.uv.default-groups would otherwise add to uv sync and uv run.
+          UV_NO_DEFAULT_GROUPS: "1"
         with:
           include_dev: "false"
           sbom_format: "both"

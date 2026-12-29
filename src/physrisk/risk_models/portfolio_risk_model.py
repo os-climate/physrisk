@@ -261,8 +261,9 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
     def portfolio_quantities_required(self) -> bool:
         return False
 
+    @staticmethod
     def calculate_scores(
-        self, damage: np.ndarray, revenue_loss: np.ndarray, costs_increase: np.ndarray
+        damage: np.ndarray, revenue_loss: np.ndarray, costs_increase: np.ndarray
     ):
         # very simple model
         # take as a parameter EBITDA / revenue = 0.2
@@ -278,6 +279,12 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
                 [2, 2, 3, 3, 4],
                 [4, 4, 4, 4, 4],
             ]
+        )
+        # per-event values may be scalars (0-d arrays) where the same in every event
+        damage, revenue_loss, costs_increase = np.broadcast_arrays(
+            np.atleast_1d(damage),
+            np.atleast_1d(revenue_loss),
+            np.atleast_1d(costs_increase),
         )
         ebitda = (
             revenue_loss + costs_increase * 5

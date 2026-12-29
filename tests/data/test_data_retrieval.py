@@ -107,6 +107,32 @@ def test_set_get_inventory_s3():
     assert reader.read("hazard_test")[0].indicator_id == "test_indicator_id"
 
 
+class _UnreachableFileSystem(MemoryFileSystem):
+    """Fails every access, as for example an unreachable S3 endpoint would."""
+
+    def info(self, path, **kwargs):
+        raise ConnectionError("could not connect to endpoint")
+
+    def cat_file(self, path, start=None, end=None, **kwargs):
+        raise ConnectionError("could not connect to endpoint")
+
+
+def test_zarr_reader_raises_underlying_store_error():
+    """An error accessing the store should be raised, rather than reported by zarr
+    as 'nothing found'. The store is opened lazily, so on first access."""
+    store = _UnreachableFileSystem().get_mapper("zarr_reader_unreachable/hazard.zarr")
+    reader = ZarrReader(store=store)
+    with pytest.raises(ConnectionError):
+        reader.array_info("some_array")
+
+
+def test_zarr_reader_missing_store_raises_group_not_found():
+    store = MemoryFileSystem().get_mapper("zarr_reader_missing/hazard.zarr")
+    reader = ZarrReader(store=store)
+    with pytest.raises(zarr.errors.GroupNotFoundError):
+        reader.array_info("some_array")
+
+
 def _test_hazard_model():
     return HazardResource(
         hazard_type="TestHazardType",

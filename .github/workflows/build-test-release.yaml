@@ -147,11 +147,8 @@ jobs:
 
   python-tests:
     name: 'Python Tests'
-    # Pinned: numcodecs<0.16 (required by zarr 2) has no 3.14 wheel and its
-    # source build fails on newer runner images. Revert once on zarr 3.
-    runs-on: 'ubuntu-24.04'
+    runs-on: 'ubuntu-latest'
     needs: 'python-build'
-    continue-on-error: ${{ matrix.python-version == '3.14' }}
     # Matrix job
     strategy:
       fail-fast: false
@@ -177,11 +174,8 @@ jobs:
 
   python-audit:
     name: 'Python Audit'
-    # Pinned: numcodecs<0.16 (required by zarr 2) has no 3.14 wheel and its
-    # source build fails on newer runner images. Revert once on zarr 3.
-    runs-on: 'ubuntu-24.04'
+    runs-on: 'ubuntu-latest'
     needs: 'python-build'
-    continue-on-error: ${{ matrix.python-version == '3.14' }}
     # Matrix job
     strategy:
       fail-fast: false
@@ -204,6 +198,9 @@ jobs:
         uses: lfreleng-actions/python-audit-action@ec8d84ca14c0413a2b2c6612a3e15b9803f9de75  # v0.2.5
         with:
           python_version: "${{ matrix.python-version }}"
+          # Pillow ImageMath INT32_MIN / -1 crash: no fixed release yet and
+          # physrisk does not use ImageMath. Remove once Pillow ships a fix.
+          ignore_vulns: "CVE-2026-137940 GHSA-rr9w-vmjp-9cg9"
 
   sbom:
     name: 'Generate SBOM'
@@ -220,6 +217,10 @@ jobs:
         id: sbom
         # yamllint disable-line rule:line-length
         uses: lfreleng-actions/python-sbom-action@ae4aca2ef28d7da4ec95049cc78be43e632d322a  # v0.1.0
+        env:
+          # Scan runtime dependencies only: skip the test/doc/dev groups that
+          # tool.uv.default-groups would otherwise add to uv sync and uv run.
+          UV_NO_DEFAULT_GROUPS: "1"
         with:
           include_dev: "false"
           sbom_format: "both"

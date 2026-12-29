@@ -1,0 +1,8 @@
+# Grype configuration, picked up from the repository root by the SBOM scan
+# (anchore/scan-action) in the build workflows.
+ignore:
+  # Pillow ImageMath integer divide/modulo of INT32_MIN by -1 crashes (SIGFPE).
+  # No fixed Pillow release yet (13.0.0 is last affected) and physrisk does not
+  # use ImageMath. Remove once a fixed Pillow is available and locked.
+  - vulnerability: GHSA-rr9w-vmjp-9cg9
+  - vulnerability: CVE-2026-137940

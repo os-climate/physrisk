@@ -1358,14 +1358,14 @@ def test_portfolio_semi_standard_deviation() -> None:
     np.testing.assert_allclose(damage.semi_standard_deviation, semi_std_exp)
     # by default only the largest values are kept: same result (exact for sparse losses,
     # to float32 rounding of the stored values)
-    RTOL = 1e-6
+    rtol = 1e-6
     tail_damage = aggregate_impacts(impacts, financial_model, "historical", None)[
         RiskQuantityKey(QuantityType.DAMAGE, None, None, None)
     ]
     assert tail_damage.values is None
     assert not tail_damage.semi_standard_deviation_approximate
     np.testing.assert_allclose(
-        tail_damage.semi_standard_deviation, semi_std_exp, rtol=RTOL
+        tail_damage.semi_standard_deviation, semi_std_exp, rtol=rtol
     )
     # single asset, single hazard: Monte Carlo result converges to the analytic asset-level value
     np.testing.assert_allclose(

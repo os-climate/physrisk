@@ -1,4 +1,5 @@
 (sec-inundation)=
+
 # Inundation
 
 Inundation (flood) comprises:
@@ -13,6 +14,7 @@ This section first summarises modelling approaches in the wider literature and t
 modelled in physrisk as well as the sources of data used.
 
 (sec-inundation-approaches)=
+
 ## Modelling approaches
 
 :::{note}
@@ -75,6 +77,7 @@ from the 2021 floods in the Netherlands, {cite}`endendijk2024enhancing` estimate
 characteristics, such as depth, to the length of business interruption.
 
 (sec-inundation-physrisk)=
+
 ## Modelling in physrisk
 
 **Model form.** Inundation is modelled as an acute hazard using the return-period-based approach of

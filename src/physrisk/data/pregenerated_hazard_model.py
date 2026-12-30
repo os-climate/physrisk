@@ -99,22 +99,24 @@ class PregeneratedHazardModel(HazardModel):
         self, requests: Sequence[HazardDataRequest]
     ) -> dict[HazardDataRequest, HazardDataResponse]:
         """Group compatible requests and retrieve their data concurrently."""
-        batches: dict[tuple[type[Hazard], str, str | None], list[HazardDataRequest]] = (
-            defaultdict(list)
-        )
+        # The provider accepts a single buffer for all points in a batch.
+        batches: dict[
+            tuple[type[Hazard], str, str | None, int | None], list[HazardDataRequest]
+        ] = defaultdict(list)
         for request in requests:
             batches[
                 (
                     request.hazard_type,
                     request.indicator_id,
                     request.hint.group_key() if request.hint is not None else None,
+                    request.buffer,
                 )
             ].append(request)
 
         batch_results = await asyncio.gather(
             *(
                 self._get_batch_data(hazard_type, indicator_id, batch[0].hint, batch)
-                for (hazard_type, indicator_id, _), batch in batches.items()
+                for (hazard_type, indicator_id, _, _buffer), batch in batches.items()
             )
         )
         return {

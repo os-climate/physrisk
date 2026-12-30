@@ -15,7 +15,11 @@ from physrisk.kernel.assets import Asset
 from physrisk.kernel.financial_model import DefaultFinancialModel, FinancialDataProvider
 from physrisk.kernel.hazards import Hazard
 from physrisk.kernel.impact import AssetImpactResult, ImpactKey
-from physrisk.kernel.impact_aggregator import aggregate_impacts
+from physrisk.kernel.event_stores import TailStore, tail_size
+from physrisk.kernel.impact_aggregator import (
+    PortfolioMeasureAccumulator,
+    aggregate_impacts_with_measures,
+)
 from physrisk.kernel.insurance_model import InsuranceDataProvider
 from physrisk.kernel.risk import (
     Measure,
@@ -192,7 +196,7 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
             tuple[str, int | None], dict[RiskQuantityKey, Quantity]
         ] = {}
         for scenario, year in impacts_by_year_scen.keys():
-            portfolio_quantities = aggregate_impacts(
+            portfolio_quantities, scores = aggregate_impacts_with_measures(
                 impacts,
                 financial_model,
                 scenario,
@@ -200,6 +204,9 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
                 n_events=self._n_events,
                 event_batch_sz=self._event_batch_sz,
                 insurance_provider=insurance_provider,
+                measure_factory=lambda aggregation_id, mitigated, n_events: (
+                    _ScoreAccumulator(n_events)
+                ),
             )
             all_portfolio_quantities[(scenario, year)] = portfolio_quantities
             aggregation_ids = sorted(
@@ -221,23 +228,7 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
             )
             for aggregation_id in aggregation_ids:
                 for mitigated, definition in definitions:
-                    damage, revenue_loss, costs_increase = (
-                        portfolio_quantities[
-                            RiskQuantityKey(
-                                quantity=qt,
-                                aggregation_id=aggregation_id,
-                                mitigated=mitigated,
-                            )
-                        ]
-                        for qt in [
-                            QuantityType.DAMAGE,
-                            QuantityType.REVENUE_LOSS,
-                            QuantityType.COSTS_INCREASE,
-                        ]
-                    )
-                    score = self.calculate_scores(
-                        damage.values, revenue_loss.values, costs_increase.values
-                    )
+                    score = scores[(aggregation_id, mitigated)]
                     measures[
                         MeasureKey(
                             None,
@@ -262,25 +253,15 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
         return False
 
     @staticmethod
-    def calculate_scores(
+    def event_scores(
         damage: np.ndarray, revenue_loss: np.ndarray, costs_increase: np.ndarray
-    ):
-        # very simple model
-        # take as a parameter EBITDA / revenue = 0.2
-        # EBITA shock: decrease in EBITDA as fraction of EBITDA
-        # assume shock is equal to revenue loss as fraction of revenue
-        damage_shock = np.array([0, 0.1, 0.2, 0.5, 1.0])
-        ebitda_shock = np.array([0, 0.1, 0.2, 0.5, 1.0])
-        score_matrix = np.array(
-            [
-                [0, 0.5, 1, 2, 4],
-                [0.5, 1, 1.5, 2, 4],
-                [1, 1.5, 1.5, 3, 4],
-                [2, 2, 3, 3, 4],
-                [4, 4, 4, 4, 4],
-            ]
+    ) -> np.ndarray:
+        """Score for each event, from its damage (fraction of total insurable value),
+        revenue loss and costs increase (fractions of revenue). Inputs may be 0-d where the
+        same in every event; the result has their broadcast shape."""
+        shape = np.broadcast_shapes(
+            np.shape(damage), np.shape(revenue_loss), np.shape(costs_increase)
         )
-        # per-event values may be scalars (0-d arrays) where the same in every event
         damage, revenue_loss, costs_increase = np.broadcast_arrays(
             np.atleast_1d(damage),
             np.atleast_1d(revenue_loss),
@@ -289,9 +270,55 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
         ebitda = (
             revenue_loss + costs_increase * 5
         )  # estimate for EBITDA as a fraction of revenue
-        interpolator = scipy.interpolate.RegularGridInterpolator(
-            (damage_shock, ebitda_shock), score_matrix
+        return _SCORE_INTERPOLATOR(np.stack([damage, ebitda], axis=1)).reshape(shape)
+
+    @staticmethod
+    def calculate_scores(
+        damage: np.ndarray, revenue_loss: np.ndarray, costs_increase: np.ndarray
+    ):
+        """Portfolio score from every event's values."""
+        scores = CompanyRiskMeasureCalculator.event_scores(
+            damage, revenue_loss, costs_increase
         )
-        scores = interpolator(np.stack([damage, ebitda], axis=1))
-        final_score = np.quantile(scores, 0.99)
-        return final_score
+        return np.quantile(scores, _SCORE_QUANTILE)
+
+
+# very simple model
+# take as a parameter EBITDA / revenue = 0.2
+# EBITA shock: decrease in EBITDA as fraction of EBITDA
+# assume shock is equal to revenue loss as fraction of revenue
+_SCORE_INTERPOLATOR = scipy.interpolate.RegularGridInterpolator(
+    (np.array([0, 0.1, 0.2, 0.5, 1.0]), np.array([0, 0.1, 0.2, 0.5, 1.0])),
+    np.array(
+        [
+            [0, 0.5, 1, 2, 4],
+            [0.5, 1, 1.5, 2, 4],
+            [1, 1.5, 1.5, 3, 4],
+            [2, 2, 3, 3, 4],
+            [4, 4, 4, 4, 4],
+        ]
+    ),
+)
+# the portfolio score is this quantile of the event scores
+_SCORE_QUANTILE = 0.99
+
+
+class _ScoreAccumulator(PortfolioMeasureAccumulator):
+    """Portfolio score from batches of per-event values, keeping only the largest event
+    scores (enough for the score quantile)."""
+
+    def __init__(self, n_events: int):
+        self._scores = TailStore(n_events, tail_size(n_events, _SCORE_QUANTILE))
+
+    def update(self, events: slice, values: dict[QuantityType, np.ndarray]) -> None:
+        self._scores.add(
+            events,
+            CompanyRiskMeasureCalculator.event_scores(
+                values[QuantityType.DAMAGE],
+                values[QuantityType.REVENUE_LOSS],
+                values[QuantityType.COSTS_INCREASE],
+            ),
+        )
+
+    def result(self) -> float:
+        return float(self._scores.quantiles(np.array([_SCORE_QUANTILE]))[0])

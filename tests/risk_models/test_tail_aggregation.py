@@ -48,14 +48,14 @@ def _portfolio(n_assets: int, n_groups: int, negative_chronic: bool):
                 AssetImpactResult(impact=ImpactDistrib(hazard, edges, probs, ""))
             ]
         if kind in (1, 2):
-            for hazard in (ChronicHeat, Drought):
+            for chronic_hazard in (ChronicHeat, Drought):
                 for scenario, year in ((SCENARIO, YEAR), ("historical", None)):
                     future = scenario == SCENARIO
                     frac = rng.uniform(0.0, 1.5) if future or negative_chronic else 0.0
-                    impacts[ImpactKey(asset, hazard, scenario, year)] = [
+                    impacts[ImpactKey(asset, chronic_hazard, scenario, year)] = [
                         AssetImpactResult(
                             impact=ImpactDistrib(
-                                hazard,
+                                chronic_hazard,
                                 np.array([frac, frac]),
                                 np.array([1.0]),
                                 "",

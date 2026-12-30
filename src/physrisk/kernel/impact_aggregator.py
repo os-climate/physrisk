@@ -1,11 +1,12 @@
 from collections import defaultdict
 from dataclasses import dataclass
 import logging
-from typing import Generator, NamedTuple, Optional
+from typing import Any, Callable, Generator, NamedTuple, Optional
 from typing_extensions import Protocol
 
 import numpy as np
 
+from physrisk.kernel.event_stores import EventStore, FullStore, TailStore, tail_size
 from physrisk.kernel.hazards import Hazard
 from physrisk.kernel.impact_distrib import (
     EmptyImpactDistrib,
@@ -44,24 +45,27 @@ class ContributionKey(NamedTuple):
 
 
 class Aggregator:
+    """Aggregates per-event values by aggregation key.
+
+    Values for the current batch of events are summed in a batch-sized working array per
+    key (`batch`). With a store factory, flush() then adds each batch, once complete, to an
+    EventStore per key (a store such as TailStore needs each event's total, not the
+    separate contributions to it), and a 0-d value, the same in every event, is added to
+    the store directly; contributors to each key are recorded. Without one, the aggregator
+    only provides the batch's sums, discarded by flush()."""
+
     def __init__(
-        self, key_provider: AggregationKeys, size: Optional[tuple[int, ...]] = None
+        self,
+        key_provider: AggregationKeys,
+        store_factory: Optional[Callable[[], EventStore]] = None,
     ):
         self.key_provider = key_provider
-        self.aggregation_pools: dict[RiskQuantityKey, np.ndarray] = {}
-        # also keep a record of the contributors:
+        self.store_factory = store_factory
+        self.stores: dict[RiskQuantityKey, EventStore] = {}
+        self.batch: dict[RiskQuantityKey, np.ndarray] = {}
         self.aggregation_pool_contribs: dict[RiskQuantityKey, set[ContributionKey]] = (
             defaultdict(set)
         )
-        self.size = size
-
-    def zero(self, shape: Optional[tuple[int, ...]] = None) -> None:
-        if shape is not None:
-            for k in self.aggregation_pools.keys():
-                self.aggregation_pools[k] = np.zeros(shape)
-        else:
-            for k in self.aggregation_pools.keys():
-                self.aggregation_pools[k] = np.zeros_like(self.aggregation_pools[k])
 
     def aggregate(
         self,
@@ -69,38 +73,65 @@ class Aggregator:
         hazard_type: Optional[type[Hazard]],
         quantity: QuantityType,
         values: np.ndarray | float,
-        slice: Optional[tuple[slice, ...]] = None,
     ):
-        """Add values to the pools for the asset's aggregation keys. A scalar (0-d)
-        value with no slice is the same for every element (e.g. every event): a pool
-        that only receives such values is kept as a scalar rather than an array of
-        identical values, and is expanded to full size if varying values are added."""
+        """Add values for the asset: an array to the events of the current batch, a 0-d
+        value (only with a store factory) to every event."""
         values = np.asarray(values)
-        varying = slice is not None or values.ndim > 0
         for key in self.key_provider.get_aggregation_keys(asset, hazard_type, quantity):
-            pool = self.aggregation_pools.get(key)
-            if varying:
-                size = self.size if self.size is not None else values.shape
-                if pool is None:
-                    pool = np.zeros(size)
-                elif pool.ndim == 0 and len(size) > 0:
-                    pool = np.full(size, pool)
-            elif pool is None:
-                pool = np.zeros(())
-            if slice is not None:
-                pool[slice] += values
-            else:
-                pool += values
-            self.aggregation_pools[key] = pool
+            if values.ndim > 0:
+                if key in self.batch:
+                    self.batch[key] += values
+                else:
+                    self.batch[key] = np.array(values, dtype=float)
+            if self.store_factory is None:
+                if values.ndim == 0:
+                    raise ValueError("A value for every event requires stores.")
+                continue
+            store = self.stores.get(key)
+            if store is None:
+                store = self.stores[key] = self.store_factory()
+            if values.ndim == 0:
+                store.add(slice(None), values)
             self.aggregation_pool_contribs[key].add(
                 ContributionKey(
                     asset_id=asset.id, quantity=quantity, hazard_type=hazard_type
                 )
             )
 
-    def reset(self):
-        self.aggregation_pools = {}
-        self.aggregation_pool_contribs = defaultdict(set)
+    def flush(self, events: slice):
+        """Add the current batch's values, for the given events, to any stores, and start
+        a new batch."""
+        if self.store_factory is not None:
+            for key, values in self.batch.items():
+                self.stores[key].add(events, values)
+        self.batch = {}
+
+
+class PortfolioMeasureAccumulator(Protocol):
+    """Calculates a measure for one portfolio (aggregation_id), gross or net of insurance,
+    from the per-event values of its aggregated quantities."""
+
+    def update(self, events: slice, values: dict[QuantityType, np.ndarray]) -> None:
+        """Values for the events in `events`, a slice of range(n_events), as fractions of
+        portfolio total insurable value (damage) or revenue (revenue loss), keyed by
+        quantity type. Each array has the length of the slice, or is 0-d if the same for
+        every event in it. Slices are supplied in order and do not overlap, but their sizes
+        are not guaranteed (the same value for every event may be supplied in one call)."""
+        ...
+
+    def result(self) -> Any: ...
+
+
+# (aggregation_id, mitigated, n_events) -> accumulator
+PortfolioMeasureFactory = Callable[
+    [Optional[str], bool, int], PortfolioMeasureAccumulator
+]
+
+
+class AggregationResults(NamedTuple):
+    quantities: dict[RiskQuantityKey, Quantity]
+    # (aggregation_id, mitigated) -> PortfolioMeasureAccumulator.result()
+    measures: dict[tuple[Optional[str], bool], Any]
 
 
 class ByAssetAggregationKeys(AggregationKeys):
@@ -171,22 +202,39 @@ class _SimulationAggregators:
     """The set of aggregators used in the simulation for one variant of the losses
     (gross, or net of mitigation)."""
 
-    def __init__(self, n_events: int):
-        # aggregated impacts for batch of events for (asset, quantity) combinations
-        self.by_asset_batch = Aggregator(key_provider=ByAssetAggregationKeys())
-        # aggregated impacts for all events for (hazard, quantity) combinations
-        self.by_hazard = Aggregator(
-            key_provider=HazardQuantityAggregationKeys(), size=(n_events,)
-        )
-        # aggregated impacts for all events, summed over assets and hazards per (quantity, aggregation_id),
-        # after capping per-asset totals at TIV / revenue
-        self.portfolio = Aggregator(
-            key_provider=PortfolioAggregationKeys(), size=(n_events,)
-        )
+    asset_batch: Aggregator
+    """Acute losses per (asset, quantity), summed over hazards, for the current batch of
+    events only (no stores). Read to cap each asset's total at its total insurable value or
+    revenue before adding it to `portfolio_total`; discarded at the end of each batch."""
 
-    def results(self, mitigated: bool) -> dict[RiskQuantityKey, np.ndarray]:
-        pools = {**self.by_hazard.aggregation_pools, **self.portfolio.aggregation_pools}
-        return {k._replace(mitigated=mitigated): v for k, v in pools.items()}
+    portfolio_by_hazard: Aggregator
+    """Losses per (quantity, hazard, aggregation_id), summed over the assets of each
+    portfolio, before capping, for all events (stored). Acute losses vary by event; chronic
+    losses are the same in every event."""
+
+    portfolio_total: Aggregator
+    """Losses per (quantity, aggregation_id), summed over assets and hazards after capping
+    each asset's total at its total insurable value or revenue, for all events (stored):
+    each portfolio's total. The part of each asset's capped loss that is the same in every
+    event is added once; the acute part, which varies by event, batch by batch."""
+
+    def __init__(self, store_factory: Callable[[], EventStore]):
+        self.asset_batch = Aggregator(ByAssetAggregationKeys())
+        self.portfolio_by_hazard = Aggregator(
+            HazardQuantityAggregationKeys(), store_factory
+        )
+        self.portfolio_total = Aggregator(PortfolioAggregationKeys(), store_factory)
+
+    def flush(self, events: slice):
+        """End of a batch of events: add its sums to the stores and start a new batch."""
+        self.asset_batch.flush(events)
+        self.portfolio_by_hazard.flush(events)
+        self.portfolio_total.flush(events)
+
+    def results(self, mitigated: bool) -> dict[RiskQuantityKey, EventStore]:
+        """Stores of `portfolio_by_hazard` and `portfolio_total`, keyed with the variant (mitigated)."""
+        stores = {**self.portfolio_by_hazard.stores, **self.portfolio_total.stores}
+        return {k._replace(mitigated=mitigated): v for k, v in stores.items()}
 
 
 def _has_distrib(impact: ImpactDistrib) -> bool:
@@ -378,9 +426,12 @@ def _run_simulation(
     n_events: int = 50000,
     event_batch_sz: int = 1000,
     insurance_provider: Optional[InsuranceDataProvider] = None,
-) -> dict[RiskQuantityKey, np.ndarray]:
-    """Run Monte Carlo simulation; return per-event impact arrays keyed by RiskQuantityKey
-    (a 0-d array where the impact is the same in every event).
+    store_factory: Optional[Callable[[], EventStore]] = None,
+    measure_factory: Optional[PortfolioMeasureFactory] = None,
+) -> tuple[dict[RiskQuantityKey, EventStore], dict[tuple[Optional[str], bool], Any]]:
+    """Run Monte Carlo simulation; return the per-event impacts keyed by RiskQuantityKey,
+    each held in an EventStore, and any portfolio measures, keyed by (aggregation_id,
+    mitigated).
     Gross (unmitigated) losses are always returned. If an insurance provider is supplied,
     losses net of insurance claim payments are also returned, keyed with mitigated=True;
     these are computed from the same sampled events as the gross losses."""
@@ -390,11 +441,16 @@ def _run_simulation(
     generator = np.random.default_rng(seed=111)
     insurance_generator = np.random.default_rng(seed=222)
 
-    gross_aggs = _SimulationAggregators(n_events)
+    if store_factory is None:
+        store_factory = _tail_store_factory(n_events)
+    gross_aggs = _SimulationAggregators(store_factory)
     net_aggs = (
-        _SimulationAggregators(n_events) if insurance_provider is not None else None
+        _SimulationAggregators(store_factory)
+        if insurance_provider is not None
+        else None
     )
     all_aggs = [gross_aggs] + ([net_aggs] if net_aggs is not None else [])
+    divisor = _portfolio_divisors(asset_tiv, asset_revenue)
 
     logger.info(
         f"Starting to aggregate impacts for {n_events} events, in batches of {event_batch_sz}, "
@@ -413,37 +469,83 @@ def _run_simulation(
         (QuantityType.COSTS_INCREASE, asset_revenue),
     ]
     # Chronic impacts are one value per asset, the same in every event, and apply to
-    # revenue loss only (not mitigated by insurance). Assets without acute impacts
-    # therefore have event-invariant (capped) losses: these are aggregated once here, as
-    # scalars, which also registers zero-loss assets as portfolio contributors.
+    # revenue loss only (not mitigated by insurance). Capped per-asset totals are split
+    # into a part that is the same in every event and an acute part, which varies by
+    # event and is non-negative. With acute loss a >= 0, chronic loss c and cap:
+    #   min(a + c, cap) = min(c, cap) + min(a, max(cap - c, 0))
+    # The first part is aggregated once here, as a scalar, for every asset (which also
+    # registers zero-loss assets as portfolio contributors); the second, for assets with
+    # acute impacts, in each batch of events.
     chronic_hazards = list(inputs.chronic_hazards_in_scope)
     chronic_by_asset = {
         asset: [float(inputs.chronic_impacts_sorted[h][idx]) for h in chronic_hazards]
         for idx, asset in enumerate(inputs.all_assets_list)
     }
+    # (asset, quantity) -> cap on the acute part, max(cap - c, 0)
+    acute_caps: dict[tuple[Asset, QuantityType], float] = {}
     acute_assets = set(inputs.all_acute_impacted_assets)
     for aggs in all_aggs:
         for asset in inputs.all_assets_list:
             for hazard_type, chronic_impact in zip(
                 chronic_hazards, chronic_by_asset[asset]
             ):
-                aggs.by_hazard.aggregate(
+                aggs.portfolio_by_hazard.aggregate(
                     asset, hazard_type, QuantityType.REVENUE_LOSS, chronic_impact
                 )
-            if asset in acute_assets:
-                continue
             for qt, cap in caps:
-                total = (
+                chronic = (
                     sum(chronic_by_asset[asset], 0.0)
                     if qt == QuantityType.REVENUE_LOSS
                     else 0.0
                 )
-                aggs.portfolio.aggregate(asset, None, qt, np.minimum(total, cap[asset]))
+                aggs.portfolio_total.aggregate(
+                    asset, None, qt, np.minimum(chronic, cap[asset])
+                )
+                if asset in acute_assets:
+                    acute_caps[(asset, qt)] = float(
+                        np.maximum(cap[asset] - chronic, 0.0)
+                    )
+
+    # portfolio measures, from each portfolio's per-event values: portfolios without
+    # acute-impacted assets have the same values in every event, so are updated once
+    quantity_types = [qt for qt, _ in caps]
+    aggregation_ids = sorted(
+        {a.aggregation_id for a in inputs.all_assets_list},
+        key=lambda aggregation_id: aggregation_id or "",
+    )
+    acute_aggregation_id_set = {
+        a.aggregation_id for a in inputs.all_acute_impacted_assets
+    }
+    acute_aggregation_ids = [
+        aggregation_id
+        for aggregation_id in aggregation_ids
+        if aggregation_id in acute_aggregation_id_set
+    ]
+    accumulators: list[
+        tuple[_SimulationAggregators, dict[Optional[str], PortfolioMeasureAccumulator]]
+    ] = []
+    if measure_factory is not None:
+        for aggs in all_aggs:
+            mitigated = aggs is net_aggs
+            accs = {
+                aggregation_id: measure_factory(aggregation_id, mitigated, n_events)
+                for aggregation_id in aggregation_ids
+            }
+            for aggregation_id in aggregation_ids:
+                if aggregation_id not in acute_aggregation_id_set:
+                    accs[aggregation_id].update(
+                        slice(0, n_events),
+                        _portfolio_values(
+                            aggs.portfolio_total,
+                            aggregation_id,
+                            quantity_types,
+                            divisor,
+                        ),
+                    )
+            accumulators.append((aggs, accs))
 
     # for a batch of events
     for event_start in range(0, n_events, event_batch_sz):
-        for aggs in all_aggs:
-            aggs.by_asset_batch.zero()
         event_end = min(event_start + event_batch_sz, n_events)
 
         # insurance model: for each asset in the batch we draw variates
@@ -515,34 +617,47 @@ def _run_simulation(
                             (revenue_loss_val, QuantityType.REVENUE_LOSS),
                         ]:
                             # aggregated impacts for all events for (hazard, quantity) combinations - not asset, important to reduce memory use
-                            aggs.by_hazard.aggregate(
-                                asset,
-                                hazard_type,
-                                qt,
-                                val,
-                                slice=(slice(event_start, event_end),),
+                            aggs.portfolio_by_hazard.aggregate(
+                                asset, hazard_type, qt, val
                             )
                             # aggregated impacts for batch of events for (asset, quantity) combinations - more combinations, but only for the batch
-                            aggs.by_asset_batch.aggregate(asset, hazard_type, qt, val)
+                            aggs.asset_batch.aggregate(asset, hazard_type, qt, val)
 
         for aggs in all_aggs:
-            # cap per-asset totals (aggregated over hazards) at TIV / revenue; only
-            # acute-impacted assets have event-dependent losses (others handled above)
-            for qt, cap in caps:
+            # cap per-asset totals (aggregated over hazards) at TIV / revenue: the acute
+            # part, for this batch (the part the same in every event is handled above)
+            for qt, _ in caps:
                 for asset in inputs.all_acute_impacted_assets:
-                    total = aggs.by_asset_batch.aggregation_pools.get(
+                    acute = aggs.asset_batch.batch.get(
                         RiskQuantityKey(quantity=qt, asset=asset), np.array(0.0)
                     )
-                    if qt == QuantityType.REVENUE_LOSS:
-                        for chronic_impact in chronic_by_asset[asset]:
-                            total = total + chronic_impact
-                    aggs.portfolio.aggregate(
+                    # per-event values for this batch (an array even if 0-d, e.g. where
+                    # an asset has no loss of this type: 0-d would mean every event)
+                    aggs.portfolio_total.aggregate(
                         asset,
                         None,
                         qt,
-                        np.minimum(total, cap[asset]),
-                        slice=(slice(event_start, event_end),),
+                        np.broadcast_to(
+                            np.minimum(acute, acute_caps[(asset, qt)]),
+                            (event_end - event_start,),
+                        ),
                     )
+
+        events = slice(event_start, event_end)
+        for aggs, accs in accumulators:
+            for aggregation_id in acute_aggregation_ids:
+                accs[aggregation_id].update(
+                    events,
+                    _portfolio_values(
+                        aggs.portfolio_total,
+                        aggregation_id,
+                        quantity_types,
+                        divisor,
+                        batch=True,
+                    ),
+                )
+        for aggs in all_aggs:
+            aggs.flush(events)
 
         if (event_end // event_batch_sz) % 20 == 0:
             logger.info(f"Processed {event_end} events out of {n_events}.")
@@ -551,7 +666,61 @@ def _run_simulation(
     all_results = gross_aggs.results(mitigated=False)
     if net_aggs is not None:
         all_results.update(net_aggs.results(mitigated=True))
-    return all_results
+    measures = {
+        (aggregation_id, aggs is net_aggs): acc.result()
+        for aggs, accs in accumulators
+        for aggregation_id, acc in accs.items()
+    }
+    return all_results, measures
+
+
+def _tail_store_factory(n_events: int) -> Callable[[], EventStore]:
+    # enough of the largest values for the shortest return period
+    n_kept = tail_size(n_events, 1.0 - 1.0 / float(np.min(_PORTFOLIO_RETURN_PERIODS)))
+    return lambda: TailStore(n_events, n_kept)
+
+
+def _portfolio_divisors(
+    asset_tiv: dict[Asset, float], asset_revenue: dict[Asset, float]
+) -> Callable[[Optional[QuantityType], Optional[str]], float]:
+    """Divisor that expresses a quantity aggregated over a portfolio as a fraction of the
+    portfolio's total insurable value (damage) or revenue (revenue loss)."""
+    sum_tiv: dict[Optional[str], float] = defaultdict(float)
+    sum_revenue: dict[Optional[str], float] = defaultdict(float)
+    for asset, tiv in asset_tiv.items():
+        sum_tiv[asset.aggregation_id] += tiv
+    for asset, revenue in asset_revenue.items():
+        sum_revenue[asset.aggregation_id] += revenue
+
+    def divisor(quantity: Optional[QuantityType], aggregation_id: Optional[str]):
+        if quantity == QuantityType.DAMAGE:
+            return sum_tiv[aggregation_id]
+        if quantity == QuantityType.REVENUE_LOSS:
+            return sum_revenue[aggregation_id]
+        return 1.0
+
+    return divisor
+
+
+def _portfolio_values(
+    portfolio_total: Aggregator,
+    aggregation_id: Optional[str],
+    quantity_types: list[QuantityType],
+    divisor: Callable[[Optional[QuantityType], Optional[str]], float],
+    batch: bool = False,
+) -> dict[QuantityType, np.ndarray]:
+    """A portfolio's per-event values, as fractions of portfolio totals: for the current
+    batch of events, or (0-d) the part that is the same in every event."""
+    values: dict[QuantityType, np.ndarray] = {}
+    for qt in quantity_types:
+        key = RiskQuantityKey(quantity=qt, aggregation_id=aggregation_id)
+        store = portfolio_total.stores.get(key)
+        value = np.array(store.constant if store is not None else 0.0)
+        batch_values = portfolio_total.batch.get(key) if batch else None
+        if batch_values is not None:
+            value = value + batch_values
+        values[qt] = value / divisor(qt, aggregation_id)
+    return values
 
 
 # Return-period probabilities used by _asset_level_drilldown (shared constant).
@@ -752,39 +921,38 @@ def _asset_level_drilldown(
     return results
 
 
+_PORTFOLIO_RETURN_PERIODS = np.array([10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0])
+
+
 def _summarise_results(
-    all_results: dict[RiskQuantityKey, np.ndarray],
+    all_results: dict[RiskQuantityKey, EventStore],
     asset_tiv: dict[Asset, float],
     asset_revenue: dict[Asset, float],
 ) -> dict[RiskQuantityKey, Quantity]:
-    """Normalise per-event arrays by portfolio totals and build exceedance-curve summaries."""
-    sum_tiv_by_aggregation_id: dict[Optional[str], float] = defaultdict(float)
-    sum_revenue_by_aggregation_id: dict[Optional[str], float] = defaultdict(float)
-    for asset, tiv in asset_tiv.items():
-        sum_tiv_by_aggregation_id[asset.aggregation_id] += tiv
-    for asset, revenue in asset_revenue.items():
-        sum_revenue_by_aggregation_id[asset.aggregation_id] += revenue
-
-    for k, v in all_results.items():
-        if k.quantity == QuantityType.DAMAGE:
-            all_results[k] = v / sum_tiv_by_aggregation_id[k.aggregation_id]
-        elif k.quantity == QuantityType.REVENUE_LOSS:
-            all_results[k] = v / sum_revenue_by_aggregation_id[k.aggregation_id]
-
-    return_periods = np.array([10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0])
-    quantiles = 1.0 - 1.0 / return_periods
+    """Build exceedance-curve summaries from the per-event stores, as fractions of
+    portfolio totals."""
+    divisor = _portfolio_divisors(asset_tiv, asset_revenue)
+    quantiles = 1.0 - 1.0 / _PORTFOLIO_RETURN_PERIODS
     summary_stats: dict[RiskQuantityKey, Quantity] = {}
-    for k, v in all_results.items():
-        exceed = ExceedanceCurve(1.0 / return_periods, np.quantile(v, quantiles))
-        mean = np.mean(v)
-        # upside semi-variance is taken over all events (not only those above the mean),
-        # consistent with ImpactDistrib.semi_standard_deviation
-        semi_std = np.sqrt(np.mean(np.square(np.maximum(v - mean, 0.0))))
+    n_approximate = 0
+    for k, store in all_results.items():
+        d = divisor(k.quantity, k.aggregation_id)
+        semi_std, approximate = store.semi_standard_deviation()
+        n_approximate += approximate
+        values = store.event_values() if k.hazard_type is None else None
         summary_stats[k] = Quantity(
-            values=v if k.hazard_type is None else None,
-            exceedance_curve=exceed,
-            mean=mean,
-            semi_standard_deviation=semi_std,
+            values=values / d if values is not None else None,
+            exceedance_curve=ExceedanceCurve(
+                1.0 / _PORTFOLIO_RETURN_PERIODS, store.quantiles(quantiles) / d
+            ),
+            mean=store.mean() / d,
+            semi_standard_deviation=semi_std / d,
+            semi_standard_deviation_approximate=approximate,
+        )
+    if n_approximate > 0:
+        logger.info(
+            f"Semi-standard deviation is approximate (a lower bound) for {n_approximate} "
+            f"of {len(all_results)} aggregated quantities."
         )
     return summary_stats
 
@@ -797,6 +965,7 @@ def aggregate_impacts(
     n_events: int = 50000,
     event_batch_sz: int = 1000,
     insurance_provider: Optional[InsuranceDataProvider] = None,
+    retain_event_values: bool = False,
 ) -> dict[RiskQuantityKey, Quantity]:
     """Aggregate impacts over assets and hazards for a given scenario and year.
     For acute hazards, i.e. hazards associated with an event, a Monte Carlo approach is used whereby a large number of
@@ -824,10 +993,45 @@ def aggregate_impacts(
     given approaches often concentrate on tropical cyclone tracks. Incorporating tracks may entail converting
     tracks to severities at each asset location: the severity zone is the asset location in such an approach.
 
+    Portfolio-level results summarise the simulated per-event losses. By default only the
+    largest losses are kept for each result (enough for the return periods reported), so
+    memory does not grow with the number of events times the number of portfolios; the
+    semi-standard deviation is then exact where losses are sparse and otherwise flagged
+    as approximate. With retain_event_values, every event's loss is kept and returned in
+    Quantity.values.
+
     Args:
         impacts (Dict[ImpactKey, AssetImpactResult]): Impact results for each asset and hazard type.
         financial_model (FinancialModel): Financial model to convert impacts to financial losses.
+        retain_event_values (bool): Keep every event's loss for portfolio-level results.
     """
+    return aggregate_impacts_with_measures(
+        impacts,
+        financial_model,
+        scenario,
+        key_year,
+        n_events=n_events,
+        event_batch_sz=event_batch_sz,
+        insurance_provider=insurance_provider,
+        retain_event_values=retain_event_values,
+    ).quantities
+
+
+def aggregate_impacts_with_measures(
+    impacts: dict[ImpactKey, list[AssetImpactResult]],
+    financial_model: FinancialModel,
+    scenario: str,
+    key_year: Optional[int],
+    n_events: int = 50000,
+    event_batch_sz: int = 1000,
+    insurance_provider: Optional[InsuranceDataProvider] = None,
+    retain_event_values: bool = False,
+    measure_factory: Optional[PortfolioMeasureFactory] = None,
+) -> AggregationResults:
+    """As aggregate_impacts, also calculating a measure for each portfolio (aggregation_id),
+    gross and, if an insurance provider is supplied, net of insurance, from accumulators
+    created by measure_factory and updated with each batch of the portfolio's per-event
+    values."""
     # acute_impacted_assets: just those assets with non-zero acute impact for a given hazard type
     (
         all_assets,
@@ -878,7 +1082,7 @@ def aggregate_impacts(
         )
         for asset in all_assets
     }
-    all_results = _run_simulation(
+    all_results, measures = _run_simulation(
         sim_inputs,
         financial_model,
         asset_tiv,
@@ -886,13 +1090,15 @@ def aggregate_impacts(
         n_events=n_events,
         event_batch_sz=event_batch_sz,
         insurance_provider=insurance_provider,
+        store_factory=(lambda: FullStore(n_events)) if retain_event_values else None,
+        measure_factory=measure_factory,
     )
     portfolio_results = _summarise_results(all_results, asset_tiv, asset_revenue)
     asset_results = _asset_level_drilldown(
         sim_inputs, financial_model, asset_tiv, asset_revenue
     )
     # Portfolio keys have asset=None; asset-level keys have a specific asset — no collision.
-    return {**portfolio_results, **asset_results}
+    return AggregationResults({**portfolio_results, **asset_results}, measures)
 
 
 class HazardSeverities(NamedTuple):

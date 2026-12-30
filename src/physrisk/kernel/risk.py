@@ -70,11 +70,14 @@ class RiskQuantityKey(NamedTuple):
 
 @dataclass(frozen=True)
 class Quantity:
-    # per-event values; a 0-d array (scalar) if the same in every event
+    # per-event values, if retained; a 0-d array (scalar) if the same in every event
     values: Optional[npt.NDArray[np.floating[Any]]]
     exceedance_curve: ExceedanceCurve
     mean: float
     semi_standard_deviation: float
+    # True if the semi-standard deviation is approximate (a lower bound), as calculated
+    # from only the largest per-event values
+    semi_standard_deviation_approximate: bool = False
     # percentiles: npt.NDArray[np.floating[Any]]
     # percentile_values: npt.NDArray[np.floating[Any]]
 

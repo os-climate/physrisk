@@ -70,6 +70,7 @@ class RiskQuantityKey(NamedTuple):
 
 @dataclass(frozen=True)
 class Quantity:
+    # per-event values; a 0-d array (scalar) if the same in every event
     values: Optional[npt.NDArray[np.floating[Any]]]
     exceedance_curve: ExceedanceCurve
     mean: float

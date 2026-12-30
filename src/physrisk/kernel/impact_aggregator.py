@@ -68,17 +68,30 @@ class Aggregator:
         asset: Asset,
         hazard_type: Optional[type[Hazard]],
         quantity: QuantityType,
-        values: np.ndarray,
+        values: np.ndarray | float,
         slice: Optional[tuple[slice, ...]] = None,
     ):
+        """Add values to the pools for the asset's aggregation keys. A scalar (0-d)
+        value with no slice is the same for every element (e.g. every event): a pool
+        that only receives such values is kept as a scalar rather than an array of
+        identical values, and is expanded to full size if varying values are added."""
+        values = np.asarray(values)
+        varying = slice is not None or values.ndim > 0
         for key in self.key_provider.get_aggregation_keys(asset, hazard_type, quantity):
-            if key not in self.aggregation_pools:
+            pool = self.aggregation_pools.get(key)
+            if varying:
                 size = self.size if self.size is not None else values.shape
-                self.aggregation_pools[key] = np.zeros(size)
+                if pool is None:
+                    pool = np.zeros(size)
+                elif pool.ndim == 0 and len(size) > 0:
+                    pool = np.full(size, pool)
+            elif pool is None:
+                pool = np.zeros(())
             if slice is not None:
-                self.aggregation_pools[key][slice] += values  # type: ignore
+                pool[slice] += values
             else:
-                self.aggregation_pools[key] += values  # type: ignore
+                pool += values
+            self.aggregation_pools[key] = pool
             self.aggregation_pool_contribs[key].add(
                 ContributionKey(
                     asset_id=asset.id, quantity=quantity, hazard_type=hazard_type
@@ -366,7 +379,8 @@ def _run_simulation(
     event_batch_sz: int = 1000,
     insurance_provider: Optional[InsuranceDataProvider] = None,
 ) -> dict[RiskQuantityKey, np.ndarray]:
-    """Run Monte Carlo simulation; return per-event impact arrays keyed by RiskQuantityKey.
+    """Run Monte Carlo simulation; return per-event impact arrays keyed by RiskQuantityKey
+    (a 0-d array where the impact is the same in every event).
     Gross (unmitigated) losses are always returned. If an insurance provider is supplied,
     losses net of insurance claim payments are also returned, keyed with mitigated=True;
     these are computed from the same sampled events as the gross losses."""
@@ -392,6 +406,39 @@ def _run_simulation(
         financial_model.financial_data_provider,
         inputs.all_acute_impacted_assets,
     )
+
+    caps = [
+        (QuantityType.DAMAGE, asset_tiv),
+        (QuantityType.REVENUE_LOSS, asset_revenue),
+        (QuantityType.COSTS_INCREASE, asset_revenue),
+    ]
+    # Chronic impacts are one value per asset, the same in every event, and apply to
+    # revenue loss only (not mitigated by insurance). Assets without acute impacts
+    # therefore have event-invariant (capped) losses: these are aggregated once here, as
+    # scalars, which also registers zero-loss assets as portfolio contributors.
+    chronic_hazards = list(inputs.chronic_hazards_in_scope)
+    chronic_by_asset = {
+        asset: [float(inputs.chronic_impacts_sorted[h][idx]) for h in chronic_hazards]
+        for idx, asset in enumerate(inputs.all_assets_list)
+    }
+    acute_assets = set(inputs.all_acute_impacted_assets)
+    for aggs in all_aggs:
+        for asset in inputs.all_assets_list:
+            for hazard_type, chronic_impact in zip(
+                chronic_hazards, chronic_by_asset[asset]
+            ):
+                aggs.by_hazard.aggregate(
+                    asset, hazard_type, QuantityType.REVENUE_LOSS, chronic_impact
+                )
+            if asset in acute_assets:
+                continue
+            for qt, cap in caps:
+                total = (
+                    sum(chronic_by_asset[asset], 0.0)
+                    if qt == QuantityType.REVENUE_LOSS
+                    else 0.0
+                )
+                aggs.portfolio.aggregate(asset, None, qt, np.minimum(total, cap[asset]))
 
     # for a batch of events
     for event_start in range(0, n_events, event_batch_sz):
@@ -479,42 +526,21 @@ def _run_simulation(
                             aggs.by_asset_batch.aggregate(asset, hazard_type, qt, val)
 
         for aggs in all_aggs:
-            # chronic impacts applies to revenue loss (not mitigated by insurance):
-            for hazard_type in inputs.chronic_hazards_in_scope:
-                chronic_impacts = inputs.chronic_impacts_sorted[hazard_type]
-                for idx, asset in enumerate(inputs.all_assets_list):
-                    aggs.by_hazard.aggregate(
-                        asset,
-                        hazard_type,
-                        QuantityType.REVENUE_LOSS,
-                        chronic_impacts[idx],
-                        slice=(slice(event_start, event_end),),
+            # cap per-asset totals (aggregated over hazards) at TIV / revenue; only
+            # acute-impacted assets have event-dependent losses (others handled above)
+            for qt, cap in caps:
+                for asset in inputs.all_acute_impacted_assets:
+                    total = aggs.by_asset_batch.aggregation_pools.get(
+                        RiskQuantityKey(quantity=qt, asset=asset), np.array(0.0)
                     )
-                    aggs.by_asset_batch.aggregate(
-                        asset,
-                        hazard_type,
-                        QuantityType.REVENUE_LOSS,
-                        chronic_impacts[idx],
-                    )
-
-            # cap per-asset totals (aggregated over hazards) at TIV / revenue
-            for qt, cap in [
-                (QuantityType.DAMAGE, asset_tiv),
-                (QuantityType.REVENUE_LOSS, asset_revenue),
-                (QuantityType.COSTS_INCREASE, asset_revenue),
-            ]:
-                for asset in inputs.all_assets:
-                    capped = np.minimum(
-                        aggs.by_asset_batch.aggregation_pools.get(
-                            RiskQuantityKey(quantity=qt, asset=asset), np.array(0.0)
-                        ),
-                        cap[asset],
-                    )
+                    if qt == QuantityType.REVENUE_LOSS:
+                        for chronic_impact in chronic_by_asset[asset]:
+                            total = total + chronic_impact
                     aggs.portfolio.aggregate(
                         asset,
                         None,
                         qt,
-                        capped,
+                        np.minimum(total, cap[asset]),
                         slice=(slice(event_start, event_end),),
                     )
 

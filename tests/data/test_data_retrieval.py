@@ -36,14 +36,20 @@ from physrisk.data.scenario_year_resolution import (
     resolve_exact_year,
 )
 from physrisk.data.zarr_reader import ZarrReader
-from physrisk.kernel.hazard_model import HazardDataFailedResponse, HazardDataRequest
+from physrisk.kernel.hazard_model import (
+    HazardDataFailedResponse,
+    HazardDataRequest,
+    HazardEventDataResponse,
+)
 from physrisk.kernel.hazards import RiverineInundation, Wind
 from physrisk.requests import _get_hazard_data_availability
 
 # from pathlib import PurePosixPath
 from .test_hazard_model_store import (
     ZarrStoreMocker,
+    create_test_array,
     mock_hazard_model_store_inundation,
+    zarr_memory_store,
 )
 
 logger = logging.getLogger(__name__)
@@ -977,3 +983,47 @@ def test_buffer_integration():
         response[requests[0]].intensities,
         [1.0, 2.0, 3.0],  # Europe
     )
+
+
+@pytest.mark.parametrize("buffers", [(None, 0, 500, 500), (500, 500, 0, None)])
+def test_mixed_buffer_integration(buffers):
+    """Requests at the same point retain their own sampling radius."""
+    store, root = zarr_memory_store()
+    z = create_test_array(
+        root, "test_set_europe_only", shape=(2, 12, 12), chunks=(2, 4, 4)
+    )
+    z.attrs["transform_mat3x3"] = [0.001, 0.0, 0.0, 0.0, -0.001, 0.012, 0.0, 0.0, 1.0]
+    z.attrs["index_values"] = [10.0, 100.0]
+    z.attrs["crs"] = "epsg:4326"
+    z.attrs["units"] = "m"
+    # The larger buffer includes a nearby pixel with greater flood depths.
+    z[:, 5, 5] = [1.0, 2.0]
+    z[:, 5, 7] = [7.0, 9.0]
+
+    hazard_model = ZarrHazardModel(
+        scenario_year_resolver=resolve_exact_year,
+        resource_selector=HazardResourceSelectorTest(cascade=False),
+        store=store,
+    )
+    requests = [
+        HazardDataRequest(
+            hazard_type=RiverineInundation,
+            longitude=0.0055,
+            latitude=0.0065,
+            indicator_id="flood_depth",
+            scenario="ssp585",
+            year=2050,
+            buffer=buffer,
+        )
+        for buffer in buffers
+    ]
+    responses = hazard_model.get_hazard_data(requests)
+    assert set(responses) == set(requests)
+    for request in requests:
+        response = responses[request]
+        assert isinstance(response, HazardEventDataResponse)
+        expected = [7.0, 9.0] if request.buffer == 500 else [1.0, 2.0]
+        np.testing.assert_array_equal(response.intensities, expected)
+        np.testing.assert_array_equal(response.return_periods, [10.0, 100.0])
+        assert response.units == "m"
+        assert response.path == "test_set_europe_only"

@@ -18,8 +18,8 @@ def zarr_read(path, longitudes, latitudes):
         store = tif.series[0].aszarr()
         zarray = zarr.open_array(store, mode="r")
         # shape: List[int] = tif.series[0].shape
-        i, j, k, x, y, z = tie_point[0:6]
-        sx, sy, sz = scale
+        i, j, _k, x, y, _z = tie_point[0:6]
+        sx, sy, _sz = scale
         trans = affine.Affine(sx, 0.0, x - i * sx, 0.0, -sy, y + j * sy)
         inv_trans = ~trans
         mat = np.array(inv_trans).reshape(3, 3)

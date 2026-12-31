@@ -137,9 +137,8 @@ class Asset:
         """
         self.id = id
         self.aggregation_id = aggregation_id
-        if latitude is None or longitude is None:
-            if wkt_geometry is None:
-                raise ValueError("either latitude/longitude or wkt must be provided")
+        if (latitude is None or longitude is None) and wkt_geometry is None:
+            raise ValueError("either latitude/longitude or wkt must be provided")
         if wkt_geometry is not None:
             self.geometry = shapely.wkt.loads(wkt_geometry).normalize()
             if buffer != 0.0:
@@ -293,11 +292,13 @@ class PowerGeneratingAsset(OEDAsset, SimpleTypeLocationAsset):
                 self.primary_fuel = FuelKind[archetypes[0]]
 
     def get_protection_return_period(self, hazard_type: type) -> float | None:
-        if issubclass(
-            hazard_type, (CoastalInundation, PluvialInundation, RiverineInundation)
+        if (
+            issubclass(
+                hazard_type, (CoastalInundation, PluvialInundation, RiverineInundation)
+            )
+            and self.primary_fuel == FuelKind.Hydro
         ):
-            if self.primary_fuel == FuelKind.Hydro:
-                return 250.0
+            return 250.0
         return None
 
 

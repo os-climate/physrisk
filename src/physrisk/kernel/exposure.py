@@ -80,7 +80,7 @@ class JupterExposureMeasure(ExposureMeasure):
                 if hazard_type == Wind
                 else None,
             )
-            for (hazard_type, indicator_id) in self.exposure_bins.keys()
+            for (hazard_type, indicator_id) in self.exposure_bins
         ]
 
     def get_exposures(self, asset: Asset, data_responses: Sequence[HazardDataResponse]):

@@ -207,7 +207,7 @@ def test_zarr_bilinear():
 def test_zarr_bilinear_with_bad_data():
     # create suitable asymmetric data set and compare with scipy
 
-    xt, yt = np.meshgrid(np.linspace(0, 1, 2), np.linspace(0, 1, 2))
+    _xt, _yt = np.meshgrid(np.linspace(0, 1, 2), np.linspace(0, 1, 2))
     data = np.array([[[1.0, -9999.0], [2.0, 0.0]]])
 
     # note that zarr array has index [z, y, x], e.g. 9, 21600, 43200 or [index, lat, lon]

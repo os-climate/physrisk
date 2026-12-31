@@ -87,7 +87,7 @@ class MemoryStore(Store):
     def keys(self, prefix: str = ""):
         if prefix == "":
             return list(self._dict.keys())
-        return [k for k in self._dict.keys() if k.startswith(prefix)]
+        return [k for k in self._dict if k.startswith(prefix)]
 
 
 class H3BasedCache:

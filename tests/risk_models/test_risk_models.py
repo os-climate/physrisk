@@ -175,7 +175,7 @@ def test_risk_indicator_model():
         {RealEstateAsset: RealEstateToyRiskMeasures()},
         NullAssetBasedPortfolioRiskMeasureCalculator(),
     )
-    measure_ids_for_asset, definitions, measure_ids_for_asset_drilldown = (
+    measure_ids_for_asset, definitions, _measure_ids_for_asset_drilldown = (
         model.populate_measure_definitions(assets)
     )
     _, measures, _ = model.calculate_risk_measures(
@@ -211,7 +211,7 @@ def test_risk_indicator_model():
     asset_scores, measures, definitions = helper.get_measure(
         "CoastalInundation", scenarios[0], years[0]
     )
-    label, description = helper.get_score_details(asset_scores[0], definitions[0])
+    _label, _description = helper.get_score_details(asset_scores[0], definitions[0])
     assert asset_scores[0] == 4
 
 
@@ -637,7 +637,7 @@ def test_generic_model():
         {Asset: generic_measures, RealEstateAsset: generic_measures},
         NullAssetBasedPortfolioRiskMeasureCalculator(),
     )
-    measure_ids_for_asset, definitions, _ = model.populate_measure_definitions(assets)
+    _measure_ids_for_asset, _definitions, _ = model.populate_measure_definitions(assets)
     _, measures, _ = model.calculate_risk_measures(
         assets, scenarios=scenarios, years=years
     )

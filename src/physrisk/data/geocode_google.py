@@ -19,7 +19,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Union
+from typing import Any, Self, Union
 from urllib.parse import quote
 
 import aiohttp
@@ -162,7 +162,7 @@ class GoogleGeocoder:
             _RateLimiter(requests_per_second) if requests_per_second else None
         )
 
-    async def __aenter__(self) -> GoogleGeocoder:
+    async def __aenter__(self) -> Self:
         if self._external_session is None:
             self._session = aiohttp.ClientSession()
         return self

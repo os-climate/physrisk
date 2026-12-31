@@ -212,7 +212,7 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
             aggregation_ids = sorted(
                 {
                     k.aggregation_id
-                    for k in portfolio_quantities.keys()
+                    for k in portfolio_quantities
                     if k.asset is None and k.hazard_type is None
                 },
                 key=lambda a: a or "",

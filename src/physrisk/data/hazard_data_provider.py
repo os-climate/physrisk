@@ -394,13 +394,14 @@ class CascadingHazardDataProvider:
                             combined_values[:, 1:] -= np.minimum(
                                 np.diff(combined_values), 0.0
                             )
-                    elif np.all(np.diff(first_result.values) <= 0) and np.all(
-                        np.diff(second_result.values) <= 0
+                    elif (
+                        np.all(np.diff(first_result.values) <= 0)
+                        and np.all(np.diff(second_result.values) <= 0)
+                        and not np.all(np.diff(combined_values) <= 0)
                     ):
-                        if not np.all(np.diff(combined_values) <= 0):
-                            combined_values[:, 1:] -= np.maximum(
-                                np.diff(combined_values), 0.0
-                            )
+                        combined_values[:, 1:] -= np.maximum(
+                            np.diff(combined_values), 0.0
+                        )
 
             results_by_request[requested_scenario_year] = ScenarioYearResult(
                 values=combined_values,

@@ -222,8 +222,8 @@ def test_chronic_vulnerability_model():
         years=[year],
     )
 
-    value_test = list(results.values())[0][0].impact.mean_impact()
-    value_test = list(results.values())[0][0].impact.probabilities
+    value_test = next(iter(results.values()))[0].impact.mean_impact()
+    value_test = next(iter(results.values()))[0].impact.probabilities
     value_exp = np.array(
         [
             0.02656777935,

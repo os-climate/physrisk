@@ -76,7 +76,7 @@ def test_jupiter_exposure_service(get_components):
     )
     result = AssetExposureResponse(**json.loads(response)).items[0]
     expected = {k.__name__: v for (k, v) in expected.items()}
-    for key in result.exposures.keys():
+    for key in result.exposures:
         assert result.exposures[key].category == expected[key].name
 
 

@@ -1227,7 +1227,7 @@ class UncorrelatedEventSeverityProvider(EventSeverityProvider):
     def next_inv_severities_in_batch(
         self, n_events: int, generator: np.random.Generator
     ) -> Generator[HazardSeverities, None, None]:
-        for hazard_type in self.n_severity_zones_by_hazard.keys():
+        for hazard_type in self.n_severity_zones_by_hazard:
             randoms = generator.random(
                 size=(self.n_severity_zones_by_hazard[hazard_type], n_events),
                 dtype=np.float32,

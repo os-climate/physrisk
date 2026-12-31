@@ -850,7 +850,7 @@ def test_example_portfolios(tmp_path, hazard_dir, clear_credentials):
             if not scores:
                 logger.info(f"No scores for hazard type: {hazard_type}")
                 continue
-            label, description = helper.get_score_details(scores[0], measure_defns[0])
+            _label, _description = helper.get_score_details(scores[0], measure_defns[0])
             logger.info(
                 f"Hazard: {hazard_type}, Scores: {scores}, Measures: {measure_values}"
             )

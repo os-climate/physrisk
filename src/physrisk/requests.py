@@ -414,10 +414,9 @@ def _create_inventory(
             for res in inventory.resources.values():
                 resources.append(res)
             colormaps.update(inventory.colormaps())
-        elif source == "hazard" or source == "hazard_test":
-            if reader is not None:
-                for resource in reader.read(source):
-                    resources.extend(expand([resource]))
+        elif (source == "hazard" or source == "hazard_test") and reader is not None:
+            for resource in reader.read(source):
+                resources.extend(expand([resource]))
     return Inventory(resources)
 
 

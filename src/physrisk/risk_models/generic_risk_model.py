@@ -475,14 +475,13 @@ class GenericScoreBasedRiskMeasures(RiskMeasureCalculator):
                 for h, f in zip(histo_impacts, future_impacts)
                 if not isinstance(h.impact, EmptyImpactDistrib)
             ]
-            if len(f_impacts) == 0:
-                if hazard_type == PluvialInundation:
-                    # there is no alternative pluvial inundation model, so allow for this
-                    return Measure(
-                        score=Category.NO_DATA,
-                        measure_0=float("nan"),
-                        definition=self.get_definition(hazard_type),
-                    )
+            if len(f_impacts) == 0 and hazard_type == PluvialInundation:
+                # there is no alternative pluvial inundation model, so allow for this
+                return Measure(
+                    score=Category.NO_DATA,
+                    measure_0=float("nan"),
+                    definition=self.get_definition(hazard_type),
+                )
             measure1 = bounds.measure1(h_impacts, f_impacts)
             measure2 = bounds.measure2(h_impacts, f_impacts)
             score = Category.NO_DATA

@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import ClassVar
 
 
 class IndicatorData(Enum):
@@ -19,7 +20,7 @@ class HazardKind(Enum):
 
 class Hazard:
     kind = HazardKind.UNKNOWN
-    indicator_data: dict[str, IndicatorData] = {}
+    indicator_data: ClassVar[dict[str, IndicatorData]] = {}
 
 
 def hazard_kind(hazard_type: type[Hazard]):
@@ -41,7 +42,7 @@ class ChronicHeat(Hazard):
 
 class Inundation(Hazard):
     kind = HazardKind.ACUTE
-    indicator_data = {
+    indicator_data: ClassVar[dict[str, IndicatorData]] = {
         "flood_depth": IndicatorData.EVENT,
         "flood_sop": IndicatorData.PARAMETERS,
     }
@@ -69,14 +70,14 @@ class Drought(Hazard):
 
 class Fire(Hazard):
     kind = HazardKind.ACUTE
-    indicator_data = {
+    indicator_data: ClassVar[dict[str, IndicatorData]] = {
         "fire_probability": IndicatorData.PARAMETERS,
     }
 
 
 class Hail(Hazard):
     kind = HazardKind.ACUTE
-    indicator_data = {
+    indicator_data: ClassVar[dict[str, IndicatorData]] = {
         "days/above/5cm": IndicatorData.PARAMETERS,
     }
 
@@ -107,7 +108,7 @@ class Wind(Hazard):
 
 class Subsidence(Hazard):
     kind = HazardKind.ACUTE
-    indicator_data = {
+    indicator_data: ClassVar[dict[str, IndicatorData]] = {
         "subsidence_probability": IndicatorData.PARAMETERS,
     }
 
@@ -140,7 +141,7 @@ def hazard_class(name: str) -> type[Hazard]:
 
 class Landslide(Hazard):
     kind = HazardKind.ACUTE
-    indicator_data = {
+    indicator_data: ClassVar[dict[str, IndicatorData]] = {
         "landslide_probability": IndicatorData.PARAMETERS,
     }
 

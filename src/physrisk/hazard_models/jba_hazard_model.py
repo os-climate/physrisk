@@ -535,10 +535,10 @@ class JBAHazardModel(HazardModel):
                         return result
                     except Exception:
                         ids = ",".join(id for id in req_ids)
-                        logging.error(
+                        logger.error(
                             f"Unexpected response for URL {url} (request IDs: {ids})"
                         )
-                        # logging.exception("") # do not include exception info
+                        # logger.exception("") # do not include exception info
                         # as we assume useful info is in response.
                         return str(response_dict)
                 elif response.status in (401, 403):
@@ -549,14 +549,14 @@ class JBAHazardModel(HazardModel):
                     )
                 else:
                     # Request failed
-                    logging.error(f"Response status {response.status}")
+                    logger.error(f"Response status {response.status}")
                     return str(response_dict)
         except JBAAuthenticationError:
             raise
         except Exception:
             # proxy or authentication errors would be expected to come here, hence
             # use of logging.exception to ensure exception info is included.
-            logging.exception("JBA API raised exception")
+            logger.exception("JBA API raised exception")
             return (
                 "JBA API request failed"
                 if response_dict is None

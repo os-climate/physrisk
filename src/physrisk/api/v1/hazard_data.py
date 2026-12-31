@@ -3,7 +3,14 @@ from enum import Flag, auto
 from pathlib import PurePosixPath
 from typing import Literal
 
-from pydantic import AliasChoices, BaseModel, Field, computed_field, field_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+)
 
 from physrisk.api.v1.common import BaseHazardRequest, IntensityCurve
 from physrisk.kernel.hazards import all_hazards
@@ -391,8 +398,8 @@ class HazardDataRequest(BaseHazardRequest):
     )
     items: list[HazardDataRequestItem]
 
-    model_config = {
-        "json_schema_extra": {
+    model_config = ConfigDict(
+        json_schema_extra={
             "examples": [
                 {
                     "items": [
@@ -424,7 +431,7 @@ class HazardDataRequest(BaseHazardRequest):
                 },
             ]
         }
-    }
+    )
 
 
 class HazardDataResponseItem(BaseModel):

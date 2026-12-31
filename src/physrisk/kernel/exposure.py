@@ -29,6 +29,8 @@ from physrisk.kernel.impact import _download_data_consolidated
 from physrisk.kernel.vulnerability_model import DataRequester
 from physrisk.utils.helpers import get_iterable
 
+logger = logging.getLogger(__name__)
+
 
 class Category(Enum):
     LOWEST = 1
@@ -180,7 +182,7 @@ def calculate_exposures(
         hazard_model, requester_assets, [scenario], [year]
     )
     asset_requests = scen_year_asset_requests[ScenarioYear(scenario, year)]
-    logging.info(
+    logger.info(
         f"Applying exposure measure {type(exposure_measure).__name__} to {len(assets)} assets of type {type(assets[0]).__name__}"
     )
     result: dict[Asset, AssetExposureResult] = {}

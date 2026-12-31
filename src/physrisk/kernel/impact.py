@@ -108,27 +108,31 @@ def calculate_impacts(
     #         except Exception as exc:
     #             print("%r generated an exception: %s" % (tag, exc))
 
-    logging.info("Calculating impacts")
+    logger.info("Calculating impacts")
     summary: dict[str, list[tuple[str, int, str]]] = defaultdict(list)
-    for model, assets in model_assets.items():
+    for model, assets_for_model in model_assets.items():
         assert isinstance(model, VulnerabilityModelBase)
         summary[model.hazard_type.__name__].append(
-            (type(model).__name__, len(assets), type(assets[0]).__name__)
+            (
+                type(model).__name__,
+                len(assets_for_model),
+                type(assets_for_model[0]).__name__,
+            )
         )
-    logging.info("Applying vulnerability models:")
+    logger.info("Applying vulnerability models:")
     for k, vl in summary.items():
-        logging.info(f"{k}:")
+        logger.info(f"{k}:")
         for v in vl:
-            logging.info(f"{v[1]} {v[2]}{'s' if v[1] > 1 else ''}: {v[0]}")
+            logger.info(f"{v[1]} {v[2]}{'s' if v[1] > 1 else ''}: {v[0]}")
     for scenario in scenarios:
-        logging.info(f"Scenario {scenario}")
+        logger.info(f"Scenario {scenario}")
         for year in [-1] if scenario == "historical" else years:
             if scenario != "historical":
-                logging.info(f"Year {year}")
+                logger.info(f"Year {year}")
             asset_requests = scen_year_asset_requests[ScenarioYear(scenario, year)]
-            for model, assets in model_assets.items():
+            for model, assets_for_model in model_assets.items():
                 assert isinstance(model, VulnerabilityModelBase)
-                for asset in assets:
+                for asset in assets_for_model:
                     requests = asset_requests[(model, asset)]
                     hazard_data = [responses[req] for req in get_iterable(requests)]
 
@@ -220,7 +224,7 @@ def _download_data_consolidated(
                     )
             scen_year_asset_requests[ScenarioYear(scenario, year)] = asset_requests
 
-    logging.info("Retrieving hazard data")
+    logger.info("Retrieving hazard data")
     flattened_requests = [
         req
         for asset_requests in scen_year_asset_requests.values()

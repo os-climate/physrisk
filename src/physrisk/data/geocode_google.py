@@ -19,7 +19,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Self, Union
+from typing import Any, Self, TypeAlias
 from urllib.parse import quote
 
 import aiohttp
@@ -35,7 +35,7 @@ _DESTINATIONS_FIELD_MASK = (
     "destinations.primary.structureType,destinations.primary.displayPolygon"
 )
 
-BuildingShape = Union[Polygon, MultiPolygon]
+BuildingShape: TypeAlias = Polygon | MultiPolygon
 
 
 class _RateLimiter:

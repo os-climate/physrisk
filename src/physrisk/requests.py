@@ -411,8 +411,7 @@ def _create_inventory(
     for source in request_sources:
         if source == "embedded":
             inventory = EmbeddedInventory(include_api_based=True)
-            for res in inventory.resources.values():
-                resources.append(res)
+            resources.extend(inventory.resources.values())
             colormaps.update(inventory.colormaps())
         elif (source == "hazard" or source == "hazard_test") and reader is not None:
             for resource in reader.read(source):

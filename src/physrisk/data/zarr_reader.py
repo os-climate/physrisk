@@ -906,15 +906,17 @@ class ZarrReader:
             x, y = longitudes, latitudes
         coords = np.vstack((x, y, np.ones(len(longitudes))))  # type: ignore
         # check a special legacy case:
-        if shape is not None and crs.lower() == "epsg:4326":
-            if ((transform * (shape[2], shape[1]))[0] > 180) and (
-                (transform * (0, 0))[0] >= 0.0
-            ):
-                # detect if transform convention expects longitude in range [0, 360]
-                coords = np.vstack((x % 360.0, y, np.ones(len(longitudes))))
-                logger.warning(
-                    "Detected transform convention with longitude in range [0, 360]. Adjusting input longitudes accordingly."
-                )
+        if (
+            shape is not None
+            and crs.lower() == "epsg:4326"
+            and (transform * (shape[2], shape[1]))[0] > 180
+            and (transform * (0, 0))[0] >= 0.0
+        ):
+            # detect if transform convention expects longitude in range [0, 360]
+            coords = np.vstack((x % 360.0, y, np.ones(len(longitudes))))
+            logger.warning(
+                "Detected transform convention with longitude in range [0, 360]. Adjusting input longitudes accordingly."
+            )
         inv_trans = ~transform
         mat = np.array(inv_trans).reshape(3, 3)
         image_coords = mat @ coords

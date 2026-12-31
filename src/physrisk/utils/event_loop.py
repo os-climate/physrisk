@@ -4,7 +4,7 @@ import os
 import threading
 from collections.abc import Coroutine
 from contextlib import contextmanager
-from typing import Any, TypeVar
+from typing import Any, ClassVar, TypeVar
 
 from physrisk.utils.concurrency import available_cpu_count
 
@@ -60,7 +60,7 @@ class BackgroundEventLoop:
     forked child, which does not inherit the parent's thread.
     """
 
-    _instances: "list[BackgroundEventLoop]" = []
+    _instances: ClassVar["list[BackgroundEventLoop]"] = []
 
     def __init__(self, name: str, executor_workers: int | None = None):
         """

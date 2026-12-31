@@ -1,6 +1,6 @@
 from collections import defaultdict
+from collections.abc import Sequence
 from enum import Enum
-from typing import Optional, Sequence
 
 import numpy as np
 import scipy.interpolate
@@ -12,10 +12,10 @@ from physrisk.api.v1.impact_req_resp import (
 )
 from physrisk.api.v1.scoring_schemes import Category
 from physrisk.kernel.assets import Asset
+from physrisk.kernel.event_stores import TailStore, tail_size
 from physrisk.kernel.financial_model import DefaultFinancialModel, FinancialDataProvider
 from physrisk.kernel.hazards import Hazard
 from physrisk.kernel.impact import AssetImpactResult, ImpactKey
-from physrisk.kernel.event_stores import TailStore, tail_size
 from physrisk.kernel.impact_aggregator import (
     PortfolioMeasureAccumulator,
     aggregate_impacts_with_measures,
@@ -124,7 +124,7 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
         self,
         n_events: int = 50000,
         event_batch_sz: int = 1000,
-        insurance_provider: Optional[InsuranceDataProvider] = None,
+        insurance_provider: InsuranceDataProvider | None = None,
         downtime_config: Sequence[DowntimeConfigItem] = [],
     ):
         self._n_events = n_events
@@ -163,8 +163,8 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
         )
 
     def get_definition(
-        self, hazard_type: Optional[type[Hazard]] = None, mitigated: bool = False
-    ) -> Optional[ScoreBasedRiskMeasureDefinition]:
+        self, hazard_type: type[Hazard] | None = None, mitigated: bool = False
+    ) -> ScoreBasedRiskMeasureDefinition | None:
         if not mitigated:
             return self._definition
         return (
@@ -189,13 +189,13 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
         impacts_by_year_scen: dict[tuple[str, int | None], list[MeasureKey]] = (
             defaultdict(list)
         )
-        for mk in asset_level_measures.keys():
+        for mk in asset_level_measures:
             impacts_by_year_scen[(mk.scenario, mk.year)].append(mk)
         measures: dict[MeasureKey, Measure] = {}
         all_portfolio_quantities: dict[
             tuple[str, int | None], dict[RiskQuantityKey, Quantity]
         ] = {}
-        for scenario, year in impacts_by_year_scen.keys():
+        for scenario, year in impacts_by_year_scen:
             portfolio_quantities, scores = aggregate_impacts_with_measures(
                 impacts,
                 financial_model,

@@ -1,7 +1,7 @@
-from typing import Dict, Sequence, Type
+from collections.abc import Sequence
 
-from physrisk.data.scenario_year_resolution import resolve_exact_year
 from physrisk.data.pregenerated_hazard_model import ZarrHazardModel
+from physrisk.data.scenario_year_resolution import resolve_exact_year
 from physrisk.hazard_models.core_hazards import get_default_hazard_resource_selector
 from physrisk.kernel.hazards import ChronicHeat, Drought, Fire, Hail, Precipitation
 from physrisk.kernel.impact_distrib import ImpactType
@@ -88,7 +88,7 @@ def alternate_programmatic_models_scores() -> list[VulnerabilityModelBase]:
     ]
 
 
-def get_default_risk_measure_calculators() -> Dict[Type[Asset], RiskMeasureCalculator]:
+def get_default_risk_measure_calculators() -> dict[type[Asset], RiskMeasureCalculator]:
     """For asset-level risk measure, define the measure calculators to use."""
     return {Asset: GenericScoreBasedRiskMeasures()}
     # return {RealEstateAsset: RealEstateToyRiskMeasures()}
@@ -99,7 +99,7 @@ class DefaultMeasuresFactory(RiskMeasuresFactory):
 
     def asset_calculators(
         self, use_case_id: str
-    ) -> Dict[Type[Asset], RiskMeasureCalculator]:
+    ) -> dict[type[Asset], RiskMeasureCalculator]:
         """Get the appropriate risk measure calculators based on the use case identifier."""
 
         if use_case_id == "generic":

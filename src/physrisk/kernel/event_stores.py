@@ -15,10 +15,9 @@ Per-event values are stored as float32, halving memory; sums and constants are f
 so the mean is not affected by the rounding.
 """
 
-from typing import Optional, Protocol
+from typing import Protocol
 
 import numpy as np
-
 
 # dtype in which per-event values are stored
 STORE_DTYPE = np.float32
@@ -52,7 +51,7 @@ class EventStore(Protocol):
         """Upside semi-standard deviation over all events, and whether it is approximate."""
         ...
 
-    def event_values(self) -> Optional[np.ndarray]:
+    def event_values(self) -> np.ndarray | None:
         """Value of every event (0-d if the same in every event), if retained."""
         ...
 
@@ -73,7 +72,7 @@ class FullStore(EventStore):
     def __init__(self, n_events: int):
         self.n_events = n_events
         self._constant = 0.0
-        self._values: Optional[np.ndarray] = None
+        self._values: np.ndarray | None = None
 
     @property
     def constant(self) -> float:
@@ -131,7 +130,7 @@ class TailStore(EventStore):
         self._count = 0
         self._n_discarded = 0  # positive per-event values not kept
         self._threshold = 0.0  # once full, only values above this can enter the tail
-        self._sorted: Optional[np.ndarray] = None  # descending, once summarised
+        self._sorted: np.ndarray | None = None  # descending, once summarised
 
     @property
     def constant(self) -> float:

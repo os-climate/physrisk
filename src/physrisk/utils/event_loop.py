@@ -2,8 +2,9 @@ import asyncio
 import concurrent.futures
 import os
 import threading
+from collections.abc import Coroutine
 from contextlib import contextmanager
-from typing import Any, Coroutine, Optional, TypeVar
+from typing import Any, TypeVar
 
 from physrisk.utils.concurrency import available_cpu_count
 
@@ -23,7 +24,7 @@ def _selector_policy():
         asyncio.set_event_loop_policy(original_policy)
 
 
-def _running_loop() -> Optional[asyncio.AbstractEventLoop]:
+def _running_loop() -> asyncio.AbstractEventLoop | None:
     try:
         return asyncio.get_running_loop()
     except RuntimeError:
@@ -61,7 +62,7 @@ class BackgroundEventLoop:
 
     _instances: "list[BackgroundEventLoop]" = []
 
-    def __init__(self, name: str, executor_workers: Optional[int] = None):
+    def __init__(self, name: str, executor_workers: int | None = None):
         """
         Args:
             name: Name of the loop's thread.
@@ -70,7 +71,7 @@ class BackgroundEventLoop:
         """
         self._name = name
         self._executor_workers = executor_workers
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._lock = threading.Lock()
         BackgroundEventLoop._instances.append(self)
 
@@ -92,7 +93,7 @@ class BackgroundEventLoop:
         """True if called from a coroutine running on this loop."""
         return self._loop is not None and _running_loop() is self._loop
 
-    def set_executor_workers(self, workers: Optional[int]) -> None:
+    def set_executor_workers(self, workers: int | None) -> None:
         """Resize the loop's default executor; tasks already submitted are unaffected."""
         with self._lock:
             self._executor_workers = workers

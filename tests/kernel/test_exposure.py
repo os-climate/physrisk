@@ -1,8 +1,8 @@
 import json
 
-import fsspec.implementations.local as local
 import numpy as np
 import pytest
+from fsspec.implementations import local
 
 import physrisk.api.v1.common
 from physrisk.api.v1.exposure_req_resp import (
@@ -31,12 +31,12 @@ from physrisk.kernel.hazards import (
     Hail,
     Wind,
 )
-from physrisk.vulnerability_models.vulnerability import (
-    CascadingVulnerabilityModelSelectorFactory,
-)
 from physrisk.requests import Requester
 from physrisk.vulnerability_models.configuration.asset_factory import (
     DefaultAssetFactory,
+)
+from physrisk.vulnerability_models.vulnerability import (
+    CascadingVulnerabilityModelSelectorFactory,
 )
 
 from ..data.test_hazard_model_store import TestData, mock_hazard_model_store_path_curves

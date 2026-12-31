@@ -336,15 +336,13 @@ class PortfolioRiskModel(RiskModel):
         # match to specific asset and if no match then use the generic calculator assigned to Asset
         used_calcs = {c for c in calcs_by_asset if c is not None}
 
-        all_supported_hazards = set(
-            h for c in used_calcs for h in c.supported_hazards()
-        )
+        all_supported_hazards = {h for c in used_calcs for h in c.supported_hazards()}
         # get all measures
         measure_id_lookup = {
             cal: f"measure_{i}"
             for (i, cal) in enumerate(
                 sorted(
-                    set(
+                    {
                         item
                         for item in (
                             cal.get_definition(
@@ -359,8 +357,8 @@ class PortfolioRiskModel(RiskModel):
                             for cal in used_calcs
                         )
                         if item is not None
-                    ),
-                    key=lambda c: sorted(c.hazard_types)[0],
+                    },
+                    key=lambda c: min(c.hazard_types),
                 )
             )
         }

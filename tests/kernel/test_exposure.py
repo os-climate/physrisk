@@ -75,7 +75,7 @@ def test_jupiter_exposure_service(get_components):
         request_id="get_asset_exposure", request_dict=request.model_dump()
     )
     result = AssetExposureResponse(**json.loads(response)).items[0]
-    expected = dict((k.__name__, v) for (k, v) in expected.items())
+    expected = {k.__name__: v for (k, v) in expected.items()}
     for key in result.exposures.keys():
         assert result.exposures[key].category == expected[key].name
 
@@ -127,10 +127,10 @@ def get_components():
     }
 
     def path_curves():
-        return dict(
-            (r.path.format(scenario="ssp585", year=2030), v)
+        return {
+            r.path.format(scenario="ssp585", year=2030): v
             for (r, v) in zip(resources, values)
-        )
+        }
 
     assets = [
         Asset(lat, lon) for (lat, lon) in zip(TestData.latitudes, TestData.longitudes)

@@ -578,10 +578,10 @@ def _get_asset_exposures(
         items=[
             AssetExposure(
                 asset_id="",
-                exposures=dict(
-                    (t.__name__, Exposure(category=c.name, value=v, path=p))
+                exposures={
+                    t.__name__: Exposure(category=c.name, value=v, path=p)
                     for (t, (c, v, p)) in r.hazard_categories.items()
-                ),
+                },
             )
             for (a, r) in results.items()
         ]
@@ -1054,7 +1054,7 @@ def _create_risk_measures(
     """
 
     nan_value = -9999.0  # Nan not part of JSON spec
-    hazard_types = set(k.hazard_type for k in measures)
+    hazard_types = {k.hazard_type for k in measures}
     # hazard_types = all_hazards()
     portfolio_aggregation_ids = sorted(
         {k.aggregation_id for k in measures if k.asset is None},

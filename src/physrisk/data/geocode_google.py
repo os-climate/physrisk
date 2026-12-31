@@ -29,21 +29,10 @@ from shapely.geometry import shape as shapely_shape
 _GEOCODE_ADDRESS_URL = "https://geocode.googleapis.com/v4/geocode/address"
 _DESTINATIONS_URL = "https://geocode.googleapis.com/v4/geocode/destinations"
 
-_ADDRESS_FIELD_MASK = ",".join(
-    [
-        "results.location",
-        "results.granularity",
-        "results.formattedAddress",
-        "results.placeId",
-        "results.types",
-    ]
-)
+_ADDRESS_FIELD_MASK = "results.location,results.granularity,results.formattedAddress,results.placeId,results.types"
 
-_DESTINATIONS_FIELD_MASK = ",".join(
-    [
-        "destinations.primary.structureType",
-        "destinations.primary.displayPolygon",
-    ]
+_DESTINATIONS_FIELD_MASK = (
+    "destinations.primary.structureType,destinations.primary.displayPolygon"
 )
 
 BuildingShape = Union[Polygon, MultiPolygon]

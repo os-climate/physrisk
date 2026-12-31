@@ -135,16 +135,14 @@ class JBAHazardModel(HazardModel):
         # expensive to construct (loads Natural Earth shapefile data), so it is
         # created lazily in get_hazard_data only if actually required.
         self.geocoder = geocoder
-        self.indicators = set(
-            [
-                Indicator(hazard_type="RiverineInundation", indicator_id="flood_depth"),
-                Indicator(hazard_type="PluvialInundation", indicator_id="flood_depth"),
-                Indicator(hazard_type="CoastalInundation", indicator_id="flood_depth"),
-                Indicator(hazard_type="RiverineInundation", indicator_id="flood_sop"),
-                Indicator(hazard_type="PluvialInundation", indicator_id="flood_sop"),
-                Indicator(hazard_type="CoastalInundation", indicator_id="flood_sop"),
-            ]
-        )
+        self.indicators = {
+            Indicator(hazard_type="RiverineInundation", indicator_id="flood_depth"),
+            Indicator(hazard_type="PluvialInundation", indicator_id="flood_depth"),
+            Indicator(hazard_type="CoastalInundation", indicator_id="flood_depth"),
+            Indicator(hazard_type="RiverineInundation", indicator_id="flood_sop"),
+            Indicator(hazard_type="PluvialInundation", indicator_id="flood_sop"),
+            Indicator(hazard_type="CoastalInundation", indicator_id="flood_sop"),
+        }
         self.year_ranges = {
             2030: "2016-2045",
             2040: "2026-2055",
@@ -239,7 +237,7 @@ class JBAHazardModel(HazardModel):
         # information about different hazards, or because points are close.
         # for interpolation, the list of pillar years for different requested years is calculated
         # ahead of time: e.g. 2036 needs 2030 and 2050 pillars.
-        requested_years = sorted(list(all_years))
+        requested_years = sorted(all_years)
         pillars = ScenarioYears(id="ssp", years=list(self.pillar_years))
         historical = ScenarioYear("historical", -1)
         pillar_years_lookup = {
@@ -440,12 +438,12 @@ class JBAHazardModel(HazardModel):
             self._jba_scenarios_for_country(api_request.country_code)
             if not self.only_request_required
             else list(
-                set(
+                {
                     k.jba_scenario
                     for v in api_request.location_cache_keys.values()
                     for k in v
                     if k.jba_scenario != "historical"
-                )
+                }
             )
         )
         req_id_to_keys: dict[str, list[JBACacheKey]] = defaultdict(list)

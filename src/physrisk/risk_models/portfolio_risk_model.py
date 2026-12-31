@@ -68,7 +68,7 @@ class FinancialDataStore(FinancialDataProvider):
                     "Missing insurable value data for some assets and missing_data_strategy is set to NO_MISSING."
                 )
         # require single currency across all assets for simplicity. In case of missing data, fill with mean value across assets.
-        currencies = set(d.ccy for d in self.data.values())
+        currencies = {d.ccy for d in self.data.values()}
         if len(currencies) > 1:
             raise ValueError(
                 "Multiple currencies found in financial data; not supported."

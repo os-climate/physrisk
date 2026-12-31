@@ -272,7 +272,7 @@ def test_jba_cache_stores_asset_lat_lon():
     def fake_post(session, url, json, **kwargs):
         sent_payloads.append(json)
         body = [
-            {"id": g["id"], "stats": stats, **{s: stats for s in model.jba_scenarios}}
+            {"id": g["id"], "stats": stats, **dict.fromkeys(model.jba_scenarios, stats)}
             for g in json["geometries"]
         ]
         return _FakeJBAResponse(body)

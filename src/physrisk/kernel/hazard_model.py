@@ -77,14 +77,12 @@ class HazardDataRequest:
 
     def group_key(self):
         """Key used to group EventDataRequests into batches."""
-        return tuple(
-            (
-                self.hazard_type,
-                self.indicator_id,
-                self.scenario,
-                self.year,
-                None if self.hint is None else self.hint.group_key(),
-            )
+        return (
+            self.hazard_type,
+            self.indicator_id,
+            self.scenario,
+            self.year,
+            None if self.hint is None else self.hint.group_key(),
         )
 
     def __repr__(self) -> str:

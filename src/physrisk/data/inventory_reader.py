@@ -75,7 +75,7 @@ class InventoryReader:
         return json_str
 
     def append(self, path: str, hazard_models: Iterable[HazardResource]):
-        combined = dict((i.key(), i) for i in self.read(path))
+        combined = {i.key(): i for i in self.read(path)}
         for model in hazard_models:
             combined[model.key()] = model
         models = HazardModels(resources=list(combined.values()))

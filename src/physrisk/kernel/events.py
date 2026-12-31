@@ -114,7 +114,7 @@ class EmpiricalMultivariateDistribution(MultivariateDistribution):
 def event_samples(
     impacts_bins: np.ndarray, probs: list[np.ndarray], nb_events: int, nb_samples: int
 ):
-    if any([p.size != 1 and p.size != nb_events for p in probs]):
+    if any(p.size != 1 and p.size != nb_events for p in probs):
         raise ValueError(
             f"probabilities must be scalar or vector or length {nb_events}."
         )

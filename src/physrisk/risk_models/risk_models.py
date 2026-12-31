@@ -265,4 +265,4 @@ class RealEstateToyRiskMeasures(RiskMeasureCalculator):
         return self._definition_lookup.get(hazard_type, None)
 
     def supported_hazards(self) -> set[type]:
-        return set([RiverineInundation, CoastalInundation, Wind, ChronicHeat])
+        return {RiverineInundation, CoastalInundation, Wind, ChronicHeat}

@@ -565,19 +565,17 @@ class GenericScoreBasedRiskMeasures(RiskMeasureCalculator):
         return self._definition_lookup.get(hazard_type, None)
 
     def supported_hazards(self) -> set[type]:
-        return set(
-            [
-                CoastalInundation,
-                PluvialInundation,
-                RiverineInundation,
-                ChronicHeat,
-                Drought,
-                Fire,
-                Hail,
-                Precipitation,
-                Wind,
-            ]
-        )
+        return {
+            CoastalInundation,
+            PluvialInundation,
+            RiverineInundation,
+            ChronicHeat,
+            Drought,
+            Fire,
+            Hail,
+            Precipitation,
+            Wind,
+        }
 
     def aggregate_risk_measures(
         self,

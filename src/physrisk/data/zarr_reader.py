@@ -847,9 +847,7 @@ class ZarrReader:
             data = np.nan_to_num(data, 0)
             w_good = w * mask
             w_good_sum = np.transpose(
-                np.sum(w_good, axis=1).reshape(
-                    tuple([1]) + np.sum(w_good, axis=1).shape
-                ),
+                np.sum(w_good, axis=1).reshape((1,) + np.sum(w_good, axis=1).shape),
                 axes=(1, 0, 2),
             )
             w_used = np.divide(w_good, np.where(w_good_sum == 0.0, np.nan, w_good_sum))

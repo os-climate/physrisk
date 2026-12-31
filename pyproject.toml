@@ -248,6 +248,8 @@ ignore = [
     # Ignore this rules so that precommit passes. Uncomment to start fixing them
     "B006", "B008", "B904", "B012", "B024",
     "D",
+    # Exception handling: changing these changes runtime behaviour
+    "BLE001", "S110", "TRY002", "TRY004", "TRY401",
 ]
 
 [tool.ruff.lint.extend-per-file-ignores]

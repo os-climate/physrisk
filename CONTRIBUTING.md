@@ -68,6 +68,16 @@ and to open in a browser:
 open ./docs/_build/html/index.html
 ```
 
+When editing the documentation, it is more convenient to use a live preview, which rebuilds the documentation and
+refreshes the browser whenever a file is saved:
+
+```bash
+uv run --with sphinx-autobuild sphinx-autobuild docs docs/_build/html
+```
+
+and open <http://127.0.0.1:8000> in a browser. Changes to `docs/conf.py` or `docs/references.bib` are not always picked
+up by the live preview; in that case stop it and restart with the `-E` option to force a full rebuild.
+
 ## Releasing
 
 Actions are configured to release to PyPI on pushing a tag. In order to
@@ -105,11 +115,8 @@ git remote add upstream https://github.com/os-climate/physrisk.git
     │
     ├── README.md          <- The top-level README for developers using this project.
     │
-    ├── methodology        <- Contains LaTeX methodology document.
-    │    └── literature    <- Literature review.
-    │
-    ├── docs               <- A Sphinx project; see sphinx-doc.org
-    │                         for details.
+    ├── docs               <- A Sphinx project, including the methodology
+    │                         (docs/methodology); see sphinx-doc.org for details.
     │
     ├── src                <- Source code for use in this project.
     │   └── physrisk       <- physrisk source code.

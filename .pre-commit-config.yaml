@@ -70,7 +70,6 @@ repos:
     rev: 76b3d32d3f4b965e1d6425253c59407420ae2c43  # frozen: v0.47.0
     hooks:
       - id: markdownlint
-        args: ["--fix"]
 
   # Strips volatile per-execution metadata (e.g. cell.metadata.execution
   # timestamps, execution_count) from committed notebooks so re-running them

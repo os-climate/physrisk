@@ -92,8 +92,10 @@ class ZarrStoreMocker:
         self,
         width: int = 43200,
         height: int = 21600,
-        index_values: list[float] | npt.NDArray | list[str] = [0.0],
+        index_values: list[float] | npt.NDArray | list[str] | None = None,
     ):
+        if index_values is None:
+            index_values = [0.0]
         return self._crs_shape_transform(width, height, index_values)
 
     def _add_curves(
@@ -147,8 +149,10 @@ class ZarrStoreMocker:
         self,
         width: int,
         height: int,
-        index_values: list[float] | npt.NDArray | list[str] = [0.0],
+        index_values: list[float] | npt.NDArray | list[str] | None = None,
     ):
+        if index_values is None:
+            index_values = [0.0]
         t = [360.0 / width, 0.0, -180.0, 0.0, -180.0 / height, 90.0, 0.0, 0.0, 1.0]
         return "epsg:4326", (len(index_values), height, width), t
 
@@ -156,8 +160,10 @@ class ZarrStoreMocker:
 def shape_transform_21600_43200(
     width: int = 43200,
     height: int = 21600,
-    return_periods: list[float] | npt.NDArray = [0.0],
+    return_periods: list[float] | npt.NDArray | None = None,
 ):
+    if return_periods is None:
+        return_periods = [0.0]
     t = [360.0 / width, 0.0, -180.0, 0.0, -180.0 / height, 90.0, 0.0, 0.0, 1.0]
     return (len(return_periods), height, width), t
 

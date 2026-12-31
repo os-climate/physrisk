@@ -1029,8 +1029,9 @@ def _create_risk_measures(
     scenarios: Sequence[str],
     years: Sequence[int],
     sig_figures: Callable[[np.ndarray | float], np.ndarray | float] = lambda x: x,
-    hazard_type_indicators: dict[type[Hazard], set[str]] = {},
-    measure_ids_for_asset_drilldown: dict[tuple[type[Hazard], str], list[str]] = {},
+    hazard_type_indicators: dict[type[Hazard], set[str]] | None = None,
+    measure_ids_for_asset_drilldown: dict[tuple[type[Hazard], str], list[str]]
+    | None = None,
 ) -> RiskMeasures:
     """Prepare RiskMeasures object for (JSON) output from measure results.
 
@@ -1051,6 +1052,10 @@ def _create_risk_measures(
         RiskMeasures: Output for writing to JSON.
     """
 
+    if measure_ids_for_asset_drilldown is None:
+        measure_ids_for_asset_drilldown = {}
+    if hazard_type_indicators is None:
+        hazard_type_indicators = {}
     nan_value = -9999.0  # Nan not part of JSON spec
     hazard_types = {k.hazard_type for k in measures}
     # hazard_types = all_hazards()

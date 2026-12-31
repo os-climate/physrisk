@@ -119,8 +119,8 @@ class PortfolioRiskMeasureCalculator(Protocol):
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[dict[MeasureKey, Measure], PortfolioQuantities]:
         """Calculate portfolio-level measures. If include_mitigated is True, measures and quantities
@@ -148,10 +148,14 @@ class NullAssetBasedPortfolioRiskMeasureCalculator(PortfolioRiskMeasureCalculato
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[dict[MeasureKey, Measure], PortfolioQuantities]:
+        if impacts is None:
+            impacts = {}
+        if asset_level_measures is None:
+            asset_level_measures = {}
         return {}, {}
 
     def asset_level_measures_required(self) -> bool:
@@ -321,7 +325,7 @@ class PortfolioRiskModel(RiskModel):
     def populate_measure_definitions(
         self,
         assets: Sequence[Asset],
-        hazard_type_indicators: dict[type[Hazard], set[str]] = {},
+        hazard_type_indicators: dict[type[Hazard], set[str]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[
         dict[type[Hazard], list[str]],
@@ -329,6 +333,8 @@ class PortfolioRiskModel(RiskModel):
         dict[tuple[type[Hazard], str], list[str]],
     ]:
         # the identifiers of the score-based risk measures used for each asset, for each hazard type
+        if hazard_type_indicators is None:
+            hazard_type_indicators = {}
         measure_ids_for_hazard: dict[type[Hazard], list[str]] = {}
         measure_ids_for_hazard_drilldown: dict[tuple[type[Hazard], str], list[str]] = {}
         # one

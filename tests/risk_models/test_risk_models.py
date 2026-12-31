@@ -546,9 +546,11 @@ def test_generic_model_via_requests_default_vulnerability():
         def hazard_model(
             self,
             interpolation: str | None = "floor",
-            provider_max_requests: dict[str, int] = {},
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     container.override_providers(
@@ -726,9 +728,11 @@ def test_generic_model_via_requests_custom():
         def hazard_model(
             self,
             interpolation: str | None = "floor",
-            provider_max_requests: dict[str, int] = {},
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     class TestVulnerabilityModelSelectorFactory(PVulnerabilityModelSelectorFactory):

@@ -125,7 +125,7 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
         n_events: int = 50000,
         event_batch_sz: int = 1000,
         insurance_provider: InsuranceDataProvider | None = None,
-        downtime_config: Sequence[DowntimeConfigItem] = [],
+        downtime_config: Sequence[DowntimeConfigItem] = (),
     ):
         self._n_events = n_events
         self._event_batch_sz = event_batch_sz
@@ -174,14 +174,18 @@ class CompanyRiskMeasureCalculator(PortfolioRiskMeasureCalculator):
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[
         dict[MeasureKey, Measure],
         dict[tuple[str, int | None], dict[RiskQuantityKey, Quantity]],
     ]:
         # mitigation through insurance is only modelled if mitigated results are requested
+        if impacts is None:
+            impacts = {}
+        if asset_level_measures is None:
+            asset_level_measures = {}
         insurance_provider = self._insurance_provider if include_mitigated else None
         financial_model = DefaultFinancialModel(
             financial_data_provider, downtime_config=self._downtime_config

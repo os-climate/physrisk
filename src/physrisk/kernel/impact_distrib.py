@@ -32,7 +32,7 @@ class ImpactDistrib:
         probabilities: Sequence[float] | np.ndarray,
         hazard_indicator_id: str,
         impact_type: ImpactType = ImpactType.damage,
-        path: Sequence[str] = [],
+        path: Sequence[str] = (),
     ):
         """Create a new impact distribution.
         Args:

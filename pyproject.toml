@@ -246,7 +246,7 @@ ignore = [
     "D213",
 
     # Ignore this rules so that precommit passes. Uncomment to start fixing them
-    "B006", "B008", "B024",
+    "B008", "B024",
     "D",
     # Broad exception handlers: some are deliberate boundaries; review individually
     "BLE001", "S110",

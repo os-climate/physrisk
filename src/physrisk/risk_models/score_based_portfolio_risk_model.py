@@ -46,13 +46,17 @@ class AveragingAssetBasedPortfolioRiskMeasureCalculator(PortfolioRiskMeasureCalc
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[
         dict[MeasureKey, Measure],
         dict[tuple[str, int | None], dict[RiskQuantityKey, Quantity]],
     ]:
+        if impacts is None:
+            impacts = {}
+        if asset_level_measures is None:
+            asset_level_measures = {}
         portfolio_measures: dict[MeasureKey, Measure] = {}
         measure_by_year_scen_agg: dict[
             tuple[str, int | None, str | None], list[MeasureKey]

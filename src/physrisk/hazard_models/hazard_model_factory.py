@@ -54,9 +54,11 @@ class HazardModelFactory(HazardModelFactoryPhysrisk):
     def hazard_model(
         self,
         interpolation: str | None = None,
-        provider_max_requests: dict[str, int] = {},
+        provider_max_requests: dict[str, int] | None = None,
         interpolate_years: bool = True,
     ):
+        if provider_max_requests is None:
+            provider_max_requests = {}
         return CompositeHazardModel(
             self.cache_store,
             self.credentials,
@@ -97,10 +99,12 @@ class CompositeHazardModel(HazardModel):
         store: StoreLike | None = None,
         reader: ZarrReader | None = None,
         interpolation: str = "floor",
-        provider_max_requests: dict[str, int] = {},
+        provider_max_requests: dict[str, int] | None = None,
         restrict_coverage: bool = False,
         use_jba_coastal: bool = False,
     ):
+        if provider_max_requests is None:
+            provider_max_requests = {}
         self.credentials = credentials
         self.max_jba_requests = provider_max_requests.get("jba", -1)
         self.jba_hazard_model = (

@@ -681,9 +681,11 @@ def test_impact_aggregation_end_to_end() -> None:
         def hazard_model(
             self,
             interpolation: str | None = "floor",
-            provider_max_requests: dict[str, int] = {},
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     container = Container()
@@ -770,9 +772,11 @@ def test_impact_aggregation_downtime_analytical_matches_mc() -> None:
         def hazard_model(
             self,
             interpolation: str | None = "floor",
-            provider_max_requests: dict[str, int] = {},
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     # Sharply nonlinear (convex-then-flat) downtime curve: small damage barely disrupts
@@ -1084,9 +1088,11 @@ def test_impact_aggregation_end_to_end_multi_hazard() -> None:
         def hazard_model(
             self,
             interpolation: str | None = "floor",
-            provider_max_requests: dict[str, int] = {},
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     # Wind damage is fully insured for every asset: uptake=1, no deductible, limit

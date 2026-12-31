@@ -391,9 +391,11 @@ def _build_requester(inventory, zarr_store, enforce_permissions: bool = True):
         def hazard_model(
             self,
             interpolation: str | None = "floor",
-            provider_max_requests: dict[str, int] = {},
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return ZarrHazardModel(
                 scenario_year_resolver=resolve_exact_year,
                 resource_selector=resource_selector,

@@ -692,7 +692,7 @@ def test_provider_error_propagates_inside_running_event_loop():
 
 
 class YearInterpolationResourceSelectorTest(HazardResourceSelector):
-    def __init__(self, years: Sequence[int] = [2030, 2050, 2080]):
+    def __init__(self, years: Sequence[int] = (2030, 2050, 2080)):
         self.years = years
 
     def hazard_indicators(self):

@@ -63,11 +63,13 @@ class DefaultHazardModelFactory(HazardModelFactory):
     def hazard_model(
         self,
         interpolation: str | None = None,
-        provider_max_requests: dict[str, int] = {},
+        provider_max_requests: dict[str, int] | None = None,
         interpolate_years: bool = True,
     ):
         # this is done to allow interpolation etc to be set dynamically,
         # e.g. different requests can have different parameters.
+        if provider_max_requests is None:
+            provider_max_requests = {}
         return CompositeHazardModel(
             cache_store=self.cache_store,
             credentials=self.credentials,

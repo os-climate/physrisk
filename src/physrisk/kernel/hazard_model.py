@@ -338,7 +338,7 @@ class HazardModelFactory(Protocol):
     def hazard_model(
         self,
         interpolation: str | None = None,
-        provider_max_requests: dict[str, int] = {},
+        provider_max_requests: dict[str, int] | None = None,
         interpolate_years: bool = False,
     ) -> HazardModel:
         """Create a HazardModel instance based on a number of options.

@@ -129,7 +129,7 @@ class ImageCreator(HazardImageCreator):
             # and return a empty image; but if creating a tile we let the error propagate
             # because many map controls expect an HTTPException in such cases.
             if tile is None:
-                logger.exception(e)
+                logger.exception("Could not create image")
                 image = Image.new("RGBA", (1, 1))
             else:
                 if isinstance(e, KeyError):

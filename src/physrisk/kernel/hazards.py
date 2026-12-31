@@ -135,7 +135,7 @@ def hazard_class(name: str) -> type[Hazard]:
     """
     candidate = globals().get(name)
     if not isinstance(candidate, type) or not issubclass(candidate, Hazard):
-        raise AttributeError(f"unknown hazard class {name!r}")
+        raise AttributeError(f"unknown hazard class {name!r}")  # noqa: TRY004
     return candidate
 
 

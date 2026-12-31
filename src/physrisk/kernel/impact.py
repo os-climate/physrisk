@@ -182,12 +182,12 @@ def calculate_impacts(
                             raise ValueError(
                                 f"Unsupported vulnerability model type: {type(model)}"
                             )
-                    except Exception as e:
+                    except Exception:
                         asset_impact_result = AssetImpactResult(
                             EmptyImpactDistrib(empty_reason=EmptyReason.EXCEPTION),
                             hazard_data=hazard_data,
                         )
-                        logger.exception(e)
+                        logger.exception("Impact calculation failed")
                     finally:
                         results[impact_key].append(asset_impact_result)
     return results

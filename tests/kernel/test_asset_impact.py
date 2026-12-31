@@ -276,8 +276,7 @@ def test_performance_hazardlookup():
     start = time.time()
     # read requests:
     for key in asset_requests:
-        if asset_requests[key][0].longitude != 0:
-            raise Exception()
+        assert asset_requests[key][0].longitude == 0
 
     time_responses = time.time() - start
     print(f"Time for response dictionary creation {time_responses}s ")

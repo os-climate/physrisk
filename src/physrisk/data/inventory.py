@@ -185,7 +185,7 @@ def expand(resources: list[HazardResource]) -> list[HazardResource]:
                 if test_periods is not None:
                     for period, test_period in zip(scenario.periods, test_periods):
                         if period.map_id != test_period.map_id:
-                            raise Exception(
+                            raise ValueError(
                                 f"validation error: hash {period.map_id} different to specified hash {test_period.map_id}"
                             )
     return expanded_models

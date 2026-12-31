@@ -436,7 +436,7 @@ class CascadingHazardDataProvider:
             )
         else:
             if buffer < 0 or 1000 < buffer:
-                raise Exception(
+                raise ValueError(
                     "The buffer must be an integer between 0 and 1000 metres."
                 )
             values, indices, units = await self._reader.get_max_curves_async(

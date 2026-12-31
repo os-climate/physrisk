@@ -382,10 +382,10 @@ class JBAHazardModel(HazardModel):
         if self.cmip == 6:
             try:
                 range = self.year_ranges[year]
-            except Exception:
+            except Exception as error:
                 raise ValueError(
                     f"scenario {scenario} not supported by JBA Risk Management API"
-                )
+                ) from error
         else:
             gb_code = country in ["GB", "NI", "ROI"] and "rcp" in scenario
             if year == 2030:

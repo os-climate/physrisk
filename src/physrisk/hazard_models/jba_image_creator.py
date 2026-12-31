@@ -390,8 +390,8 @@ class JBAImageCreator(HazardImageCreator):
                 title_text = layer.xpath("ows:Title", namespaces=ns)[0].text
                 template_tiles[title_text] = template_tile
                 template_legends[title_text] = template_legend
-        except Exception as e:
-            logger.exception(e)
+        except Exception:
+            logger.exception("Could not read JBA tile layers")
         return template_tiles, template_legends
 
     async def _fetch_capabilities(self) -> bytes:

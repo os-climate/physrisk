@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Callable, Iterable
 from pathlib import PurePosixPath
 
@@ -9,6 +10,8 @@ from pydantic import BaseModel, TypeAdapter
 from physrisk.api.v1.hazard_data import HazardResource
 
 from .zarr_reader import get_env
+
+logger = logging.getLogger(__name__)
 
 
 class HazardModels(BaseModel):
@@ -64,8 +67,8 @@ class InventoryReader:
             try:
                 with self._fs.open(self._full_path(path), "r", encoding="utf-8") as f:
                     md[path] = f.read()
-            finally:
-                continue
+            except Exception:
+                logger.warning("Could not read description %s", path, exc_info=True)
         return md
 
     def read_json(self, path: str) -> str:

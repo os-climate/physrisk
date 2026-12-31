@@ -383,8 +383,9 @@ _EXCLUDED_ASSET_TYPES = (OEDAsset, SimpleTypeLocationAsset, TestAsset)
 
 def all_asset_types():
     def all_subclasses(cls: type) -> set[type]:
-        subclasses = set(cls.__subclasses__())
-        for subclass in cls.__subclasses__():
+        direct: list[type] = cls.__subclasses__()
+        subclasses: set[type] = set(direct)
+        for subclass in direct:
             subclasses |= all_subclasses(subclass)
         return subclasses
 

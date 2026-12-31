@@ -16,7 +16,7 @@ available. There are three model forms, each defined by the type of vulnerabilit
 configuration:
 
 | Model form | Curve type | Hazard indicator | Described in |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Acute, return-period-based | `indicator/piecewise_linear` | Hazard intensity (e.g. flood depth, wind speed) for a set of return periods | {numref}`sec-return-period-based` |
 | Chronic, threshold-based | `threshold/piecewise_linear` | Time per year for which a quantity is above or below a set of thresholds | {numref}`sec-chronic-vulnerability` |
 | Probability of occurrence | `occurrence_probability` | Annual probability of occurrence of a damaging event | Damage given occurrence, applied to the annual probability |
@@ -24,7 +24,7 @@ configuration:
 The table below summarises the hazards covered, the model forms used and the data available.
 
 | Hazard | Model form | Public-domain data in physrisk | Commercial and proprietary data |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | {ref}`Inundation <sec-inundation>` (riverine, coastal, pluvial) | Acute, return-period-based | Riverine: WRI Aqueduct, TU Delft, JRC. Coastal: WRI Aqueduct. Standard of protection: FLOPROS | JBA Risk Management via API (riverine, pluvial and optionally coastal); other providers' flood depths. Pluvial inundation uses commercial data only |
 | Wind (tropical cyclone, extratropical storm) | Acute, return-period-based | IRIS tropical cyclone; WISC European windstorm | Commercial wind speed return-period data |
 | Heat (changing temperature, heat stress) | Chronic, threshold-based | OS-Climate indicators derived from downscaled CMIP6 data; water temperature | Commercial heat indicators |

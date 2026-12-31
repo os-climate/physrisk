@@ -18,12 +18,14 @@ modelled in physrisk as well as the sources of data used.
 ## Modelling approaches
 
 :::{note}
-This section is a short review of approaches used in practice, drawing on the European Banking Federation's review of good practices for physical risk modelling in {cite}`ebf2026hazards` in particular. The approaches used in physrisk are described in
-{ref}`sec-inundation-physrisk`.
+This section is a short review of approaches used in practice, drawing on the European Banking Federation's review of
+good practices for physical risk modelling in {cite}`ebf2026hazards` in particular. The approaches used in physrisk are
+described in {ref}`sec-inundation-physrisk`.
 :::
 
-**Hazard modelling.** Riverine, coastal and pluvial inundation are commonly modelled as rapid-onset (acute) hazards, combining flood depths for a set of return periods (e.g. 10, 20, 50, 100,
-200 and 1000 years) with depth-damage curves. Flood depths are sometime combined with rates of flow. The set of return periods needs to be granular enough to
+**Hazard modelling.** Riverine, coastal and pluvial inundation are commonly modelled as rapid-onset (acute) hazards,
+combining flood depths for a set of return periods (e.g. 10, 20, 50, 100, 200 and 1000 years) with depth-damage curves.
+Flood depths are sometimes combined with rates of flow. The set of return periods needs to be granular enough to
 capture the shape of the exceedance curve {cite}`WardEtAl:2011`. Flood models typically comprise:
 
 1. a hydrological component, modelling the occurrence of extreme precipitation under current or future climates and
@@ -52,8 +54,8 @@ to the most economically important areas. Notable public-domain models with wide
 Institute (WRI) Aqueduct flood model {cite}`WardEtAl:2020,wri2020aqueduct` (global, approximately 1 km resolution),
 the TU Delft pan-European models {cite}`PaprotnyEtAl:2016,essl2016rain` (approximately 100 m resolution) and the
 European Commission Joint Research Centre (JRC) pan-European maps {cite}`DottoriEtAl:2016,jrc2018river`
-(approximately 100 m resolution, current climate only). By contrast, public-domain *pluvial* flood models with the coverage and resolution needed for
-physical risk assessment are largely unavailable.
+(approximately 100 m resolution, current climate only). By contrast, public-domain *pluvial* flood models with the
+coverage and resolution needed for physical risk assessment are largely unavailable.
 
 Specialist vendors maintain global riverine, pluvial and coastal flood models for current and future climates,
 comprising both hydrological and hydraulic components, often at resolutions sufficient to model street-level
@@ -132,10 +134,11 @@ shifts each Hazus curve by the height of the first finished floor above ground l
 flood depth from the hazard data. This height is an asset property that defaults to 0.305 m (1 ft), so that, by
 default, a flood depth of 0.305 m above ground level corresponds to the zero-depth point of the Hazus curve.
 
-**Configuration.** This behaviour can be configured: the vulnerability curves themselves are defined in the vulnerability configuration,
-and calculation settings determine whether OED codes are mapped to Hazus curves at all and how assets with an unknown
-occupancy are treated. Curves specified for particular OED codes in the vulnerability configuration take priority over
-the automatic mapping to Hazus curves, so that users can substitute their own curves for specific occupancies.
+**Configuration.** This behaviour can be configured: the vulnerability curves themselves are defined in the
+vulnerability configuration, and calculation settings determine whether OED codes are mapped to Hazus curves at all and
+how assets with an unknown occupancy are treated. Curves specified for particular OED codes in the vulnerability
+configuration take priority over the automatic mapping to Hazus curves, so that users can substitute their own curves
+for specific occupancies.
 
 **Thermal power generating assets.** When flood water inundates a thermal power plant, operations are disrupted by
 damage to infrastructure and/or mechanical failure. physrisk implements the flood module described in
@@ -167,7 +170,7 @@ which no public-domain data set is available can therefore still be modelled.
 ### Public-domain data sets
 
 | Hazard type | Data set | Resolution | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Riverine, coastal | WRI Aqueduct {cite}`WardEtAl:2020,wri2020aqueduct` | ~1 km | Global; historical and climate-conditioned projections[^wri-current-climate]. Riverine: projections from several climate models. Coastal: with and without subsidence; percentiles of sea-level rise |
 | Riverine | TU Delft {cite}`PaprotnyEtAl:2016` | ~100 m | Pan-European; unprotected depths; historical and climate-conditioned projections |
 | Riverine | JRC {cite}`DottoriEtAl:2016,jrc2018river` | ~100 m | Pan-European; current climate only |

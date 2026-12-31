@@ -111,3 +111,5 @@ references
 - {ref}`genindex`
 - {ref}`modindex`
 - {ref}`search`
+
+<!-- markdownlint-disable-file MD025 -->

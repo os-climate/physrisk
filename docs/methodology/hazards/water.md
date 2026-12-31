@@ -37,14 +37,16 @@ the *physrisk* library. The inputs are:
   so that
 
   $$
-  \mathbb{P}\left(\text{WS}>0.4\right)=\max\left(0,\min\left(0.1+\left(\text{water demand indicator}\right)_{\text{climate-conditioned projection}},1\right)\right)
+  \mathbb{P}\left(\text{WS}>0.4\right)=\max\left(0,\min\left(0.1+
+  \left(\text{water demand indicator}\right)_{\text{climate-conditioned projection}},1\right)\right)
   $$
 - The indicator for water demand in both a climate-conditioned projection and a baseline scenario at the geolocation of
   the generation unit. It allows to calculate the Supply Reduction Rate (SRR) corresponding to the relative change of
   the future blue water availability from baseline
 
   $$
-  \text{SRR}=\displaystyle\frac{\left(\text{water demand indicator}\right)_{\text{climate-conditioned projection}}}{\left(\text{water demand indicator}\right)_{\text{baseline}}}-1
+  \text{SRR}=\displaystyle\frac{\left(\text{water demand indicator}\right)_{\text{climate-conditioned projection}}}
+  {\left(\text{water demand indicator}\right)_{\text{baseline}}}-1
   $$
 - The disruption curve estimating the number of stranded days in a year from the supply reduction rate due to a limited
   cooling water budget. It depends on the cooling technology (once-through or recirculating) of the steam turbine. The

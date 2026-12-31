@@ -1,11 +1,12 @@
 {
-  "MD013": {
-    "line_length": 120
-  },
-  "MD049": false,
+  "MD013": false,
   "MD033": {
     "allowed_elements": [
-      "img"
+      "img",
+      "meta",
+      "br"
     ]
-  }
+  },
+  "MD041": false,
+  "MD049": false
 }

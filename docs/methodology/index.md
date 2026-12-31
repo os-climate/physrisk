@@ -13,8 +13,8 @@ Jupyter notebooks which support interactive features. Sources of hazard and vuln
 this.
 :::
 
-The views expressed in this document are those of the author and contributors and do not necessarily reflect the views and policies
-of their respective employers.
+The views expressed in this document are those of the author and contributors and do not necessarily reflect the views
+and policies of their respective employers.
 
 ```{toctree}
 :numbered: 3

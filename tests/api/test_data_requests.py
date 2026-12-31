@@ -307,3 +307,15 @@ def test_static_information():
     assert json.loads(static_info)["scenario_descriptions"]["ssp585"].startswith(
         "The SSP585 scenario"
     )
+
+
+def test_hazard_data_request_item_rejects_mismatched_coordinates():
+    with pytest.raises(ValidationError, match="must have the same length"):
+        HazardDataRequestItem(
+            longitudes=[1.0, 2.0, 3.0],
+            latitudes=[1.0],
+            request_item_id="mismatched",
+            indicator_id="flood_depth",
+            scenario="historical",
+            year=-1,
+        )

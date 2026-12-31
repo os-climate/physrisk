@@ -52,7 +52,7 @@ class Geocoder:
             [a.latitude for a in no_country_assets],
             [a.longitude for a in no_country_assets],
         )
-        for a, country_iso_a2 in zip(no_country_assets, countries):
+        for a, country_iso_a2 in zip(no_country_assets, countries, strict=True):
             a.country_iso_a2 = country_iso_a2  # type: ignore[attr-defined]
 
     def get_countries(self, latitudes: Sequence[float], longitudes: Sequence[float]):

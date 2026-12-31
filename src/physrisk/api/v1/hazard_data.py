@@ -10,6 +10,7 @@ from pydantic import (
     Field,
     computed_field,
     field_validator,
+    model_validator,
 )
 
 from physrisk.api.v1.common import BaseHazardRequest, IntensityCurve
@@ -360,6 +361,14 @@ class HazardDataRequestItem(BaseModel):
                 f"Got {hazard_type!r}; expected one of {sorted(supported_hazard_types)}."
             )
         return hazard_type
+
+    @model_validator(mode="after")
+    def validate_coordinate_lengths(self):
+        if len(self.longitudes) != len(self.latitudes):
+            raise ValueError(
+                f"longitudes ({len(self.longitudes)}) and latitudes ({len(self.latitudes)}) must have the same length"
+            )
+        return self
 
     @computed_field(description="Deprecated: same as hazard_type")  # type: ignore[misc]
     @property

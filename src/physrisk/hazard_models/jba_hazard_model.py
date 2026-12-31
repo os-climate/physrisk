@@ -575,7 +575,9 @@ class JBAHazardModel(HazardModel):
         cache_ids = [self.jba_cache_id(k) for k in cache_keys]
         # first checks cache
         cached_responses: dict[JBACacheKey, dict] = {}
-        for cache_key, item in zip(cache_keys, self.cache_store.getitems(cache_ids)):
+        for cache_key, item in zip(
+            cache_keys, self.cache_store.getitems(cache_ids), strict=True
+        ):
             if item is not None:
                 value = json.loads(item)
                 if value["stats"] is not None:

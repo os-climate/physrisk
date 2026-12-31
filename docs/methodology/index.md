@@ -1,8 +1,9 @@
 # Physical climate risk methodology
 
-Joe Moorhouse, Eglantine Giraud, Álvaro Romaniega[^funding], Mariem Bouchaala, Davide Ferri, Florian Gallo, Michael Levin
+**Author:** Joe Moorhouse
 
-*Draft*
+**Contributors:** Eglantine Giraud, Álvaro Romaniega[^funding], Mariem Bouchaala, Davide Ferri, Florian Gallo,
+Michael Levin
 
 :::{note}
 This document describes the OS-Climate physical climate risk methodology. Additional implementation detail is found
@@ -12,7 +13,7 @@ Jupyter notebooks which support interactive features. Sources of hazard and vuln
 this.
 :::
 
-The views expressed in this document are those of the authors and do not necessarily reflect the views and policies
+The views expressed in this document are those of the author and contributors and do not necessarily reflect the views and policies
 of their respective employers.
 
 ```{toctree}

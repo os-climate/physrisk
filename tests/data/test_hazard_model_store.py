@@ -1,5 +1,6 @@
 import os
-from typing import Dict, List, Sequence, Tuple, Union
+from collections.abc import Sequence
+from typing import ClassVar
 from unittest.mock import AsyncMock, Mock
 
 import numpy as np
@@ -39,8 +40,8 @@ class TestData:
     longitudes = [69.4787, 68.71, 20.1047, 19.8936, 19.6359, 0.5407, 6.9366, 6.935, 13.7319, 13.7319, 14.4809, -68.3556, -68.3556, -68.9892, -70.9157] # noqa
     latitudes = [34.556, 35.9416, 39.9116, 41.6796, 42.0137, 35.7835, 36.8789, 36.88, -12.4706, -12.4706, -9.7523, -38.9368, -38.9368, -34.5792, -39.2145] # noqa
 
-    coastal_longitudes = [12.2, 50.5919, 90.3473, 90.4295, 90.4804, 90.3429, 90.5153, 90.6007]
-    coastal_latitudes = [-5.55, 26.1981, 23.6473, 23.6783, 23.5699, 23.9904, 23.59, 23.6112]
+    coastal_longitudes: ClassVar[list[float]] = [12.2, 50.5919, 90.3473, 90.4295, 90.4804, 90.3429, 90.5153, 90.6007]
+    coastal_latitudes: ClassVar[list[float]] = [-5.55, 26.1981, 23.6473, 23.6783, 23.5699, 23.9904, 23.59, 23.6112]
     # fmt: on
 
     # fmt: off
@@ -65,8 +66,8 @@ class ZarrStoreMocker:
         array_path: str,
         longitudes: Sequence[float],
         latitudes: Sequence[float],
-        index_values: Union[List[float], npt.NDArray, List[str]],
-        intensities: Union[List[float], npt.NDArray],
+        index_values: list[float] | npt.NDArray | list[str],
+        intensities: list[float] | npt.NDArray,
         width: int = 43200,
         height: int = 21600,
         units: str = "default",
@@ -91,8 +92,10 @@ class ZarrStoreMocker:
         self,
         width: int = 43200,
         height: int = 21600,
-        index_values: Union[List[float], npt.NDArray, List[str]] = [0.0],
+        index_values: list[float] | npt.NDArray | list[str] | None = None,
     ):
+        if index_values is None:
+            index_values = [0.0]
         return self._crs_shape_transform(width, height, index_values)
 
     def _add_curves(
@@ -101,10 +104,10 @@ class ZarrStoreMocker:
         longitudes: Sequence[float],
         latitudes: Sequence[float],
         crs: str,
-        shape: Tuple[int, int, int],
-        trans: List[float],
-        index_values: Union[Sequence[float], npt.NDArray, List[str]],
-        intensities: Union[Sequence[float], npt.NDArray],
+        shape: tuple[int, int, int],
+        trans: list[float],
+        index_values: Sequence[float] | npt.NDArray | list[str],
+        intensities: Sequence[float] | npt.NDArray,
         units: str = "default",
     ):
         z = create_test_array(
@@ -146,8 +149,10 @@ class ZarrStoreMocker:
         self,
         width: int,
         height: int,
-        index_values: Union[List[float], npt.NDArray, List[str]] = [0.0],
+        index_values: list[float] | npt.NDArray | list[str] | None = None,
     ):
+        if index_values is None:
+            index_values = [0.0]
         t = [360.0 / width, 0.0, -180.0, 0.0, -180.0 / height, 90.0, 0.0, 0.0, 1.0]
         return "epsg:4326", (len(index_values), height, width), t
 
@@ -155,8 +160,10 @@ class ZarrStoreMocker:
 def shape_transform_21600_43200(
     width: int = 43200,
     height: int = 21600,
-    return_periods: Union[List[float], npt.NDArray] = [0.0],
+    return_periods: list[float] | npt.NDArray | None = None,
 ):
+    if return_periods is None:
+        return_periods = [0.0]
     t = [360.0 / width, 0.0, -180.0, 0.0, -180.0 / height, 90.0, 0.0, 0.0, 1.0]
     return (len(return_periods), height, width), t
 
@@ -184,8 +191,8 @@ def create_test_array(
     root: zarr.Group,
     name: str,
     *,
-    shape: Tuple[int, ...],
-    chunks: Union[Tuple[int, ...], str] = "auto",
+    shape: tuple[int, ...],
+    chunks: tuple[int, ...] | str = "auto",
     dtype: str = "f4",
 ) -> zarr.Array:
     """Create an array as the hazard data is stored: zarr v2 format, fill value 0.
@@ -202,10 +209,10 @@ def add_curves(
     longitudes,
     latitudes,
     array_path: str,
-    shape: Tuple[int, int, int],
+    shape: tuple[int, int, int],
     curve: np.ndarray,
-    return_periods: List[float],
-    trans: List[float],
+    return_periods: list[float],
+    trans: list[float],
 ):
     z = create_test_array(
         root,
@@ -351,7 +358,7 @@ def inundation_return_periods():
 
 
 def mock_hazard_model_store_path_curves(
-    longitudes, latitudes, path_curves: Dict[str, np.ndarray]
+    longitudes, latitudes, path_curves: dict[str, np.ndarray]
 ):
     """Create a MemoryStore for creation of Zarr hazard model to be used with unit tests,
     with the specified longitudes and latitudes set to the curve supplied."""

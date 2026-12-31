@@ -1,8 +1,8 @@
 import json
 
-import fsspec.implementations.local as local
 import numpy as np
 import pytest
+from fsspec.implementations import local
 
 import physrisk.api.v1.common
 from physrisk.api.v1.exposure_req_resp import (
@@ -31,12 +31,12 @@ from physrisk.kernel.hazards import (
     Hail,
     Wind,
 )
-from physrisk.vulnerability_models.vulnerability import (
-    CascadingVulnerabilityModelSelectorFactory,
-)
 from physrisk.requests import Requester
 from physrisk.vulnerability_models.configuration.asset_factory import (
     DefaultAssetFactory,
+)
+from physrisk.vulnerability_models.vulnerability import (
+    CascadingVulnerabilityModelSelectorFactory,
 )
 
 from ..data.test_hazard_model_store import TestData, mock_hazard_model_store_path_curves
@@ -75,8 +75,8 @@ def test_jupiter_exposure_service(get_components):
         request_id="get_asset_exposure", request_dict=request.model_dump()
     )
     result = AssetExposureResponse(**json.loads(response)).items[0]
-    expected = dict((k.__name__, v) for (k, v) in expected.items())
-    for key in result.exposures.keys():
+    expected = {k.__name__: v for (k, v) in expected.items()}
+    for key in result.exposures:
         assert result.exposures[key].category == expected[key].name
 
 
@@ -127,10 +127,10 @@ def get_components():
     }
 
     def path_curves():
-        return dict(
-            (r.path.format(scenario="ssp585", year=2030), v)
+        return {
+            r.path.format(scenario="ssp585", year=2030): v
             for (r, v) in zip(resources, values)
-        )
+        }
 
     assets = [
         Asset(lat, lon) for (lat, lon) in zip(TestData.latitudes, TestData.longitudes)

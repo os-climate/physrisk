@@ -2,7 +2,6 @@ import math
 import os
 import sys
 from pathlib import Path
-from typing import Optional
 
 
 def available_cpu_count() -> int:
@@ -26,7 +25,7 @@ def available_cpu_count() -> int:
     return max(1, count)
 
 
-def _cgroup_cpu_quota() -> Optional[float]:
+def _cgroup_cpu_quota() -> float | None:
     """CPU quota of the process's cgroup, or None if unlimited or unknown."""
     try:
         quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()

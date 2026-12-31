@@ -1,10 +1,11 @@
 import json
 import logging
+
 import pytest
 import requests
 
-from physrisk.container import Container
 import physrisk.requests
+from physrisk.container import Container
 from tests.conftest import get_result_expected
 
 url = "https://physrisk-api-physrisk.apps.osc-cl1.apps.os-climate.org"
@@ -137,6 +138,6 @@ def test_live_impacts_regression(
     #         result_dict_cut_down["risk_measures"]["measure_for_assets"].append(item)
     result_str = json.dumps(result_dict, indent=2)
     func_name = f"{__name__}.{test_live_impacts.__name__}"
-    result_dict, expected_dict = get_result_expected(
+    result_dict, _expected_dict = get_result_expected(
         result_str, func_name, update_expected
     )

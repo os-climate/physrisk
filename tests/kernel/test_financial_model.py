@@ -1,15 +1,15 @@
 import numpy as np
 
-from physrisk.data.scenario_year_resolution import resolve_exact_year
 from physrisk.data.pregenerated_hazard_model import ZarrHazardModel
+from physrisk.data.scenario_year_resolution import resolve_exact_year
 from physrisk.hazard_models.core_hazards import get_default_hazard_resource_selector
 from physrisk.kernel.assets import Asset, PowerGeneratingAsset
 from physrisk.kernel.financial_model import (
     DefaultFinancialModel,
     FinancialDataProvider,
 )
-from physrisk.risk_models.loss_model import LossModel
 from physrisk.kernel.vulnerability_model import CascadingVulnerabilityModelSelector
+from physrisk.risk_models.loss_model import LossModel
 from physrisk.vulnerability_models.power_generating_asset_models import InundationModel
 
 from ..data.test_hazard_model_store import TestData, mock_hazard_model_store_inundation

@@ -2,18 +2,11 @@ import asyncio
 import json
 import logging
 from collections import defaultdict
+from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import (
-    Dict,
-    Iterable,
-    List,
-    Mapping,
-    MutableMapping,
     NamedTuple,
-    Optional,
-    Sequence,
-    Tuple,
 )
 
 import aiohttp
@@ -75,10 +68,10 @@ class APIRequest:
     spatial_keys: Sequence[str]  # spatial keys for latitudes and longitudes in order
     latitudes: Sequence[float]
     longitudes: Sequence[float]
-    geometries: Sequence[Optional[BaseGeometry]]
+    geometries: Sequence[BaseGeometry | None]
     country_code: str
-    location_cache_keys: Dict[
-        str, List[JBACacheKey]
+    location_cache_keys: dict[
+        str, list[JBACacheKey]
     ]  # for each spatial_keys list of cache keys that is requested
 
     # this is requested for all jba_scenarios systematically
@@ -89,15 +82,15 @@ class APIRequest:
 @dataclass
 class RequestWeights:
     request: HazardDataRequest
-    weights: List[Tuple[JBACacheKey, float]]
+    weights: list[tuple[JBACacheKey, float]]
 
 
 class JBAHazardModel(HazardModel):
     def __init__(
         self,
         cache_store: GeometryH3BasedCache,
-        credentials: Optional[CredentialsProvider] = None,
-        geocoder: Optional[Geocoder] = None,
+        credentials: CredentialsProvider | None = None,
+        geocoder: Geocoder | None = None,
         max_requests: int = 5,
         cmip: int = 6,
         batch_size: int = 100,
@@ -142,16 +135,14 @@ class JBAHazardModel(HazardModel):
         # expensive to construct (loads Natural Earth shapefile data), so it is
         # created lazily in get_hazard_data only if actually required.
         self.geocoder = geocoder
-        self.indicators = set(
-            [
-                Indicator(hazard_type="RiverineInundation", indicator_id="flood_depth"),
-                Indicator(hazard_type="PluvialInundation", indicator_id="flood_depth"),
-                Indicator(hazard_type="CoastalInundation", indicator_id="flood_depth"),
-                Indicator(hazard_type="RiverineInundation", indicator_id="flood_sop"),
-                Indicator(hazard_type="PluvialInundation", indicator_id="flood_sop"),
-                Indicator(hazard_type="CoastalInundation", indicator_id="flood_sop"),
-            ]
-        )
+        self.indicators = {
+            Indicator(hazard_type="RiverineInundation", indicator_id="flood_depth"),
+            Indicator(hazard_type="PluvialInundation", indicator_id="flood_depth"),
+            Indicator(hazard_type="CoastalInundation", indicator_id="flood_depth"),
+            Indicator(hazard_type="RiverineInundation", indicator_id="flood_sop"),
+            Indicator(hazard_type="PluvialInundation", indicator_id="flood_sop"),
+            Indicator(hazard_type="CoastalInundation", indicator_id="flood_sop"),
+        }
         self.year_ranges = {
             2030: "2016-2045",
             2040: "2026-2055",
@@ -195,8 +186,8 @@ class JBAHazardModel(HazardModel):
         if not self.use_best_dataset and self.geocoder is None:
             # slow to construct (loads Natural Earth data), so kept off the loop
             self.geocoder = await asyncio.to_thread(Geocoder.instance)
-        cache_key_country: Dict[JBACacheKey, str] = {}  # cache item to requests
-        request_groups: Dict[RequestKey, List[JBACacheKey]] = defaultdict(
+        cache_key_country: dict[JBACacheKey, str] = {}  # cache item to requests
+        request_groups: dict[RequestKey, list[JBACacheKey]] = defaultdict(
             list
         )  # request to cache items
         self.check_requests(requests)
@@ -215,7 +206,7 @@ class JBAHazardModel(HazardModel):
         }
         result: MutableMapping[HazardDataRequest, HazardDataResponse] = {}
         # group requests by common location
-        requests_by_location: Dict[str, List[HazardDataRequest]] = defaultdict(list)
+        requests_by_location: dict[str, list[HazardDataRequest]] = defaultdict(list)
         all_years: set[int] = set()
         for item in requests:
             spatial_key = self.cache_store.spatial_key(
@@ -246,7 +237,7 @@ class JBAHazardModel(HazardModel):
         # information about different hazards, or because points are close.
         # for interpolation, the list of pillar years for different requested years is calculated
         # ahead of time: e.g. 2036 needs 2030 and 2050 pillars.
-        requested_years = sorted(list(all_years))
+        requested_years = sorted(all_years)
         pillars = ScenarioYears(id="ssp", years=list(self.pillar_years))
         historical = ScenarioYear("historical", -1)
         pillar_years_lookup = {
@@ -261,12 +252,12 @@ class JBAHazardModel(HazardModel):
         cache_keys: set[JBACacheKey] = (
             set()
         )  # the set of cache keys to be requested (spatial key, year and scenario)
-        req_weights_set: List[
+        req_weights_set: list[
             RequestWeights
         ] = []  # for each request the linear combination of cache keys required (interpolating)
         for reqs, country in zip(requests_by_location.values(), countries):
             for req in reqs:
-                req_weights: List[Tuple[JBACacheKey, float]] = []
+                req_weights: list[tuple[JBACacheKey, float]] = []
                 for weight in pillar_years_lookup[
                     -1 if req.scenario == "historical" else req.year
                 ].weights:
@@ -287,10 +278,10 @@ class JBAHazardModel(HazardModel):
             country_code = cache_key_country[cache_key]
             request_groups[RequestKey(country_code=country_code)].append(cache_key)
         access_token = self.credentials.jba_access_key()
-        api_requests: List[APIRequest] = []
+        api_requests: list[APIRequest] = []
         # contains the raw results for all cache keys, first populated by looking in cache
         # and then by making API calls if needed.
-        cached_responses: Dict[JBACacheKey, Dict] = {}
+        cached_responses: dict[JBACacheKey, dict] = {}
         for request_key, group_cache_keys in request_groups.items():
             # process anything that can be sourced from the cache and identify extra API requests needed
             group_cached_responses, api_requests_batch = self._identify_api_requests(
@@ -391,10 +382,10 @@ class JBAHazardModel(HazardModel):
         if self.cmip == 6:
             try:
                 range = self.year_ranges[year]
-            except Exception:
+            except Exception as error:
                 raise ValueError(
                     f"scenario {scenario} not supported by JBA Risk Management API"
-                )
+                ) from error
         else:
             gb_code = country in ["GB", "NI", "ROI"] and "rcp" in scenario
             if year == 2030:
@@ -411,7 +402,7 @@ class JBAHazardModel(HazardModel):
                 )
         return prefix + "_" + range
 
-    def _jba_scenarios_for_country(self, country: str) -> List[str]:
+    def _jba_scenarios_for_country(self, country: str) -> list[str]:
         """Scenario identifiers for all pillar years. Under cmip=5, GB/NI/ROI use
         narrower year ranges (see jba_scenario's gb_code check, which keys off the
         "rcp" naming), so this must use rcp-style names and be recomputed per
@@ -447,15 +438,15 @@ class JBAHazardModel(HazardModel):
             self._jba_scenarios_for_country(api_request.country_code)
             if not self.only_request_required
             else list(
-                set(
+                {
                     k.jba_scenario
                     for v in api_request.location_cache_keys.values()
                     for k in v
                     if k.jba_scenario != "historical"
-                )
+                }
             )
         )
-        req_id_to_keys: Dict[str, List[JBACacheKey]] = defaultdict(list)
+        req_id_to_keys: dict[str, list[JBACacheKey]] = defaultdict(list)
         for k in api_request.spatial_keys:
             req_id_to_keys[self.jba_request_id(k)] = [
                 JBACacheKey(s, k) for s in (["historical"] + scenarios)
@@ -468,7 +459,7 @@ class JBAHazardModel(HazardModel):
         # response: the cache key is a hash/H3 cell derived from this, and is not reversible,
         # so without this we could never recover the original geometry from the cache alone
         # (e.g. if migrating to a different caching scheme in future).
-        id_to_wkt: Dict[str, str] = {
+        id_to_wkt: dict[str, str] = {
             id: (f"POINT({lon} {lat})" if geom is None else geom.wkt)
             for id, lat, lon, geom in zip(
                 req_ids,
@@ -480,7 +471,7 @@ class JBAHazardModel(HazardModel):
         # the latitude/longitude of the request, also stored alongside the cached response:
         # for an asset specified as latitude/longitude plus buffer, this is the point entered
         # (the geometry is the buffered polygon), allowing cache entries to be linked back to assets.
-        id_to_lat_lon: Dict[str, Tuple[float, float]] = {
+        id_to_lat_lon: dict[str, tuple[float, float]] = {
             id: (lat, lon)
             for id, lat, lon in zip(
                 req_ids, api_request.latitudes, api_request.longitudes
@@ -488,7 +479,7 @@ class JBAHazardModel(HazardModel):
         }
         # buffer applied by JBA: zero if a geometry is supplied (any buffer is then already
         # included in the geometry), otherwise the default buffer around the point.
-        id_to_buffer: Dict[str, int] = {
+        id_to_buffer: dict[str, int] = {
             id: (self.default_buffer if geom is None else 0)
             for id, geom in zip(req_ids, api_request.geometries)
         }
@@ -544,10 +535,10 @@ class JBAHazardModel(HazardModel):
                         return result
                     except Exception:
                         ids = ",".join(id for id in req_ids)
-                        logging.error(
+                        logger.error(
                             f"Unexpected response for URL {url} (request IDs: {ids})"
                         )
-                        # logging.exception("") # do not include exception info
+                        # logger.exception("") # do not include exception info
                         # as we assume useful info is in response.
                         return str(response_dict)
                 elif response.status in (401, 403):
@@ -558,14 +549,14 @@ class JBAHazardModel(HazardModel):
                     )
                 else:
                     # Request failed
-                    logging.error(f"Response status {response.status}")
+                    logger.error(f"Response status {response.status}")
                     return str(response_dict)
         except JBAAuthenticationError:
             raise
         except Exception:
             # proxy or authentication errors would be expected to come here, hence
             # use of logging.exception to ensure exception info is included.
-            logging.exception("JBA API raised exception")
+            logger.exception("JBA API raised exception")
             return (
                 "JBA API request failed"
                 if response_dict is None
@@ -576,22 +567,24 @@ class JBAHazardModel(HazardModel):
         self,
         request_key: RequestKey,
         cache_keys: Iterable[JBACacheKey],
-        requests_by_location: Dict[str, List[HazardDataRequest]],
+        requests_by_location: dict[str, list[HazardDataRequest]],
     ):
         """Process any results that can be sourced from the cache and identify the
         requests to the API that are needed."""
-        batches: List[APIRequest] = []
+        batches: list[APIRequest] = []
         cache_ids = [self.jba_cache_id(k) for k in cache_keys]
         # first checks cache
-        cached_responses: Dict[JBACacheKey, Dict] = {}
-        for cache_key, item in zip(cache_keys, self.cache_store.getitems(cache_ids)):
+        cached_responses: dict[JBACacheKey, dict] = {}
+        for cache_key, item in zip(
+            cache_keys, self.cache_store.getitems(cache_ids), strict=True
+        ):
             if item is not None:
                 value = json.loads(item)
                 if value["stats"] is not None:
                     cached_responses[cache_key] = value
         # we need to create requests for anything not in cache
         # req_keys_all = [k for k in cache_keys if k not in cached_responses]
-        location_cache_keys: Dict[str, List[JBACacheKey]] = defaultdict(list)
+        location_cache_keys: dict[str, list[JBACacheKey]] = defaultdict(list)
         missing_cache_keys = [k for k in cache_keys if k not in cached_responses]
         for k in missing_cache_keys:
             location_cache_keys[k.spatial_key].append(k)
@@ -630,7 +623,7 @@ class JBAHazardModel(HazardModel):
         check_total = 0
         cached_responses = {}
         async with aiohttp.TCPConnector(limit_per_host=concurrent_requests) as conn:
-            reruns: List[APIRequest] = []
+            reruns: list[APIRequest] = []
 
             async def gather_requests(api_requests: Sequence[APIRequest]):
                 semaphore = asyncio.Semaphore(concurrent_requests)
@@ -690,7 +683,7 @@ class JBAHazardModel(HazardModel):
             logger.info(f"Check: {len(single_api_requests)} reruns")
         return cached_responses
 
-    def _process_response(self, request: HazardDataRequest, response: Dict):
+    def _process_response(self, request: HazardDataRequest, response: dict):
         if request.hazard_type == RiverineInundation:
             tag = "FLRF_U"
             path = "jba_riverine"
@@ -710,8 +703,8 @@ class JBAHazardModel(HazardModel):
                 [sop, sop], units="years", path=path
             )  # min and max: in this case just a single value
         elif request.indicator_id == "flood_depth":
-            return_periods: List[float] = []
-            intens: List[float] = []
+            return_periods: list[float] = []
+            intens: list[float] = []
             for key, value in response["stats"].get(tag, {}).items():
                 assert isinstance(key, str)
                 if key.startswith("rp_"):

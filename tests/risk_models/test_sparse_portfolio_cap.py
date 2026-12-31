@@ -110,7 +110,7 @@ def test_assets_without_acute_impacts_aggregated_once(retain_event_values, monke
     assert calls == 2 * (N_EVENTS // BATCH_SZ)
 
     expected_constant = {
-        "b": {q: 0.0 for q in QuantityType},
+        "b": dict.fromkeys(QuantityType, 0.0),
         "c": {QuantityType.REVENUE_LOSS: 0.25 * REVENUE},
         "d": {QuantityType.REVENUE_LOSS: REVENUE},  # 1.5 * REVENUE capped
     }

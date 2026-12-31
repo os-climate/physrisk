@@ -1,16 +1,14 @@
-from typing import Dict, Optional
-
 from dependency_injector import containers, providers
 from zarr.storage import StoreLike
 
 from physrisk.data.hazard_data_provider import HazardResourceSelector
+from physrisk.data.image_creator import ImageCreator
+from physrisk.data.inventory import EmbeddedInventory, Inventory
+from physrisk.data.inventory_reader import InventoryReader
 from physrisk.data.scenario_year_resolution import (
     InterpolatedYearResolver,
     resolve_exact_year,
 )
-from physrisk.data.image_creator import ImageCreator
-from physrisk.data.inventory import EmbeddedInventory, Inventory
-from physrisk.data.inventory_reader import InventoryReader
 from physrisk.data.zarr_reader import ZarrReader, configure_zarr_concurrency
 from physrisk.hazard_models.core_hazards import get_default_hazard_resource_selector
 from physrisk.hazard_models.credentials_provider import (
@@ -45,8 +43,8 @@ class DefaultHazardModelFactory(HazardModelFactory):
         credentials: CredentialsProvider,
         inventory: Inventory,
         resource_selector: HazardResourceSelector,
-        store: Optional[StoreLike] = None,
-        reader: Optional[ZarrReader] = None,
+        store: StoreLike | None = None,
+        reader: ZarrReader | None = None,
         default_interpolation: str = "floor",
     ):
         self.cache_store = cache_store
@@ -64,12 +62,14 @@ class DefaultHazardModelFactory(HazardModelFactory):
 
     def hazard_model(
         self,
-        interpolation: Optional[str] = None,
-        provider_max_requests: Dict[str, int] = {},
+        interpolation: str | None = None,
+        provider_max_requests: dict[str, int] | None = None,
         interpolate_years: bool = True,
     ):
         # this is done to allow interpolation etc to be set dynamically,
         # e.g. different requests can have different parameters.
+        if provider_max_requests is None:
+            provider_max_requests = {}
         return CompositeHazardModel(
             cache_store=self.cache_store,
             credentials=self.credentials,
@@ -106,8 +106,8 @@ class DefaultHazardModelFactory(HazardModelFactory):
 
 def _create_zarr_reader(
     store: StoreLike,
-    decode_threads: Optional[int],
-    max_chunks_in_flight: Optional[int],
+    decode_threads: int | None,
+    max_chunks_in_flight: int | None,
     cache_arrays: bool,
 ) -> ZarrReader:
     configure_zarr_concurrency(

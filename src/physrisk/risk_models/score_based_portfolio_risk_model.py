@@ -1,6 +1,5 @@
-from collections import defaultdict
 import statistics
-from typing import Optional
+from collections import defaultdict
 
 from physrisk.api.v1.impact_req_resp import (
     RiskMeasureDefinition,
@@ -39,7 +38,7 @@ class AveragingAssetBasedPortfolioRiskMeasureCalculator(PortfolioRiskMeasureCalc
         )
 
     def get_definition(
-        self, hazard_type: Optional[type[Hazard]] = None, mitigated: bool = False
+        self, hazard_type: type[Hazard] | None = None, mitigated: bool = False
     ):
         # no measure is calculated net of mitigation
         return None if mitigated else self._definition
@@ -47,18 +46,22 @@ class AveragingAssetBasedPortfolioRiskMeasureCalculator(PortfolioRiskMeasureCalc
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[
         dict[MeasureKey, Measure],
         dict[tuple[str, int | None], dict[RiskQuantityKey, Quantity]],
     ]:
+        if impacts is None:
+            impacts = {}
+        if asset_level_measures is None:
+            asset_level_measures = {}
         portfolio_measures: dict[MeasureKey, Measure] = {}
         measure_by_year_scen_agg: dict[
-            tuple[str, int | None, Optional[str]], list[MeasureKey]
+            tuple[str, int | None, str | None], list[MeasureKey]
         ] = defaultdict(list)
-        for mk in asset_level_measures.keys():
+        for mk in asset_level_measures:
             aggregation_id = mk.asset.aggregation_id if mk.asset is not None else None
             measure_by_year_scen_agg[(mk.scenario, mk.year, aggregation_id)].append(mk)
         for (scenario, year, aggregation_id), v in measure_by_year_scen_agg.items():

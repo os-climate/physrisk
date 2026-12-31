@@ -1,13 +1,18 @@
-from collections import defaultdict
-from dataclasses import dataclass
 import logging
-from typing import Any, Callable, Generator, NamedTuple, Optional
-from typing_extensions import Protocol
+from collections import defaultdict
+from collections.abc import Callable, Generator
+from dataclasses import dataclass
+from typing import Any, NamedTuple
 
 import numpy as np
+from typing_extensions import Protocol
 
+from physrisk.kernel.assets import Asset
+from physrisk.kernel.curve import ExceedanceCurve
 from physrisk.kernel.event_stores import EventStore, FullStore, TailStore, tail_size
-from physrisk.kernel.hazards import Hazard
+from physrisk.kernel.financial_model import FinancialDataProvider, FinancialModel
+from physrisk.kernel.hazards import Hazard, HazardKind
+from physrisk.kernel.impact import AssetImpactResult, ImpactKey
 from physrisk.kernel.impact_distrib import (
     EmptyImpactDistrib,
     ImpactDistrib,
@@ -16,19 +21,13 @@ from physrisk.kernel.impact_distrib import (
 )
 from physrisk.kernel.insurance_model import InsuranceDataProvider
 from physrisk.kernel.risk import Quantity, QuantityType, RiskQuantityKey
-from physrisk.kernel.assets import Asset
-from physrisk.kernel.curve import ExceedanceCurve
-from physrisk.kernel.financial_model import FinancialDataProvider, FinancialModel
-from physrisk.kernel.hazards import HazardKind
-from physrisk.kernel.impact import AssetImpactResult, ImpactKey
-
 
 logger = logging.getLogger(__name__)
 
 
 class AggregationKeys(Protocol):
     def get_aggregation_keys(
-        self, asset: Asset, hazard_type: Optional[type[Hazard]], quantity: QuantityType
+        self, asset: Asset, hazard_type: type[Hazard] | None, quantity: QuantityType
     ) -> list[RiskQuantityKey]: ...
 
     """Returns a list of keys for aggregation.
@@ -39,9 +38,9 @@ class AggregationKeys(Protocol):
 
 class ContributionKey(NamedTuple):
     # key describing the contribution to the aggregated result
-    asset_id: Optional[str] = None
-    quantity: Optional[QuantityType] = None
-    hazard_type: Optional[type[Hazard]] = None
+    asset_id: str | None = None
+    quantity: QuantityType | None = None
+    hazard_type: type[Hazard] | None = None
 
 
 class Aggregator:
@@ -57,7 +56,7 @@ class Aggregator:
     def __init__(
         self,
         key_provider: AggregationKeys,
-        store_factory: Optional[Callable[[], EventStore]] = None,
+        store_factory: Callable[[], EventStore] | None = None,
     ):
         self.key_provider = key_provider
         self.store_factory = store_factory
@@ -70,7 +69,7 @@ class Aggregator:
     def aggregate(
         self,
         asset: Asset,
-        hazard_type: Optional[type[Hazard]],
+        hazard_type: type[Hazard] | None,
         quantity: QuantityType,
         values: np.ndarray | float,
     ):
@@ -123,22 +122,20 @@ class PortfolioMeasureAccumulator(Protocol):
 
 
 # (aggregation_id, mitigated, n_events) -> accumulator
-PortfolioMeasureFactory = Callable[
-    [Optional[str], bool, int], PortfolioMeasureAccumulator
-]
+PortfolioMeasureFactory = Callable[[str | None, bool, int], PortfolioMeasureAccumulator]
 
 
 class AggregationResults(NamedTuple):
     quantities: dict[RiskQuantityKey, Quantity]
     # (aggregation_id, mitigated) -> PortfolioMeasureAccumulator.result()
-    measures: dict[tuple[Optional[str], bool], Any]
+    measures: dict[tuple[str | None, bool], Any]
 
 
 class ByAssetAggregationKeys(AggregationKeys):
     """Aggregator that provides aggregated results by asset and quantity type."""
 
     def get_aggregation_keys(
-        self, asset: Asset, hazard_type: Optional[type[Hazard]], quantity: QuantityType
+        self, asset: Asset, hazard_type: type[Hazard] | None, quantity: QuantityType
     ) -> list[RiskQuantityKey]:
         return [
             RiskQuantityKey(asset=asset, quantity=quantity),
@@ -150,7 +147,7 @@ class PortfolioAggregationKeys(AggregationKeys):
     hazard type but split by portfolio via the asset's 'aggregation_id' attribute."""
 
     def get_aggregation_keys(
-        self, asset: Asset, hazard_type: Optional[type[Hazard]], quantity: QuantityType
+        self, asset: Asset, hazard_type: type[Hazard] | None, quantity: QuantityType
     ) -> list[RiskQuantityKey]:
         aggregation_id = asset.aggregation_id
         return [
@@ -163,7 +160,7 @@ class HazardQuantityAggregationKeys(AggregationKeys):
     portfolio via the asset's 'aggregation_id' attribute."""
 
     def get_aggregation_keys(
-        self, asset: Asset, hazard_type: Optional[type[Hazard]], quantity: QuantityType
+        self, asset: Asset, hazard_type: type[Hazard] | None, quantity: QuantityType
     ) -> list[RiskQuantityKey]:
         aggregation_id = asset.aggregation_id
         return [
@@ -180,8 +177,8 @@ class AcuteImpactCurves(NamedTuple):
     impact (fraction of TIV) and/or a disruption impact (fraction of revenue),
     both driven by the same underlying event severity."""
 
-    damage: Optional[tuple[ImpactDistrib, ExceedanceCurve]] = None
-    disruption: Optional[tuple[ImpactDistrib, ExceedanceCurve]] = None
+    damage: tuple[ImpactDistrib, ExceedanceCurve] | None = None
+    disruption: tuple[ImpactDistrib, ExceedanceCurve] | None = None
 
 
 @dataclass
@@ -246,7 +243,7 @@ def _has_distrib(impact: ImpactDistrib) -> bool:
 def _classify_impacts(
     impacts: dict[ImpactKey, list[AssetImpactResult]],
     scenario: str,
-    key_year: Optional[int],
+    key_year: int | None,
 ) -> tuple[
     set[Asset],
     dict[type[Hazard], set[Asset]],
@@ -361,7 +358,7 @@ def _build_chronic_arrays(
     all_assets_list: list[Asset],
     impacts: dict[ImpactKey, list[AssetImpactResult]],
     scenario: str,
-    key_year: Optional[int],
+    key_year: int | None,
     financial_model: FinancialModel,
 ) -> dict[type[Hazard], np.ndarray]:
     """Pre-compute per-asset chronic impact deltas (future minus historical) for each chronic hazard."""
@@ -425,10 +422,10 @@ def _run_simulation(
     asset_revenue: dict[Asset, float],
     n_events: int = 50000,
     event_batch_sz: int = 1000,
-    insurance_provider: Optional[InsuranceDataProvider] = None,
-    store_factory: Optional[Callable[[], EventStore]] = None,
-    measure_factory: Optional[PortfolioMeasureFactory] = None,
-) -> tuple[dict[RiskQuantityKey, EventStore], dict[tuple[Optional[str], bool], Any]]:
+    insurance_provider: InsuranceDataProvider | None = None,
+    store_factory: Callable[[], EventStore] | None = None,
+    measure_factory: PortfolioMeasureFactory | None = None,
+) -> tuple[dict[RiskQuantityKey, EventStore], dict[tuple[str | None, bool], Any]]:
     """Run Monte Carlo simulation; return the per-event impacts keyed by RiskQuantityKey,
     each held in an EventStore, and any portfolio measures, keyed by (aggregation_id,
     mitigated).
@@ -522,7 +519,7 @@ def _run_simulation(
         if aggregation_id in acute_aggregation_id_set
     ]
     accumulators: list[
-        tuple[_SimulationAggregators, dict[Optional[str], PortfolioMeasureAccumulator]]
+        tuple[_SimulationAggregators, dict[str | None, PortfolioMeasureAccumulator]]
     ] = []
     if measure_factory is not None:
         for aggs in all_aggs:
@@ -682,17 +679,17 @@ def _tail_store_factory(n_events: int) -> Callable[[], EventStore]:
 
 def _portfolio_divisors(
     asset_tiv: dict[Asset, float], asset_revenue: dict[Asset, float]
-) -> Callable[[Optional[QuantityType], Optional[str]], float]:
+) -> Callable[[QuantityType | None, str | None], float]:
     """Divisor that expresses a quantity aggregated over a portfolio as a fraction of the
     portfolio's total insurable value (damage) or revenue (revenue loss)."""
-    sum_tiv: dict[Optional[str], float] = defaultdict(float)
-    sum_revenue: dict[Optional[str], float] = defaultdict(float)
+    sum_tiv: dict[str | None, float] = defaultdict(float)
+    sum_revenue: dict[str | None, float] = defaultdict(float)
     for asset, tiv in asset_tiv.items():
         sum_tiv[asset.aggregation_id] += tiv
     for asset, revenue in asset_revenue.items():
         sum_revenue[asset.aggregation_id] += revenue
 
-    def divisor(quantity: Optional[QuantityType], aggregation_id: Optional[str]):
+    def divisor(quantity: QuantityType | None, aggregation_id: str | None):
         if quantity == QuantityType.DAMAGE:
             return sum_tiv[aggregation_id]
         if quantity == QuantityType.REVENUE_LOSS:
@@ -704,9 +701,9 @@ def _portfolio_divisors(
 
 def _portfolio_values(
     portfolio_total: Aggregator,
-    aggregation_id: Optional[str],
+    aggregation_id: str | None,
     quantity_types: list[QuantityType],
-    divisor: Callable[[Optional[QuantityType], Optional[str]], float],
+    divisor: Callable[[QuantityType | None, str | None], float],
     batch: bool = False,
 ) -> dict[QuantityType, np.ndarray]:
     """A portfolio's per-event values, as fractions of portfolio totals: for the current
@@ -961,10 +958,10 @@ def aggregate_impacts(
     impacts: dict[ImpactKey, list[AssetImpactResult]],
     financial_model: FinancialModel,
     scenario: str,
-    key_year: Optional[int],
+    key_year: int | None,
     n_events: int = 50000,
     event_batch_sz: int = 1000,
-    insurance_provider: Optional[InsuranceDataProvider] = None,
+    insurance_provider: InsuranceDataProvider | None = None,
     retain_event_values: bool = False,
 ) -> dict[RiskQuantityKey, Quantity]:
     """Aggregate impacts over assets and hazards for a given scenario and year.
@@ -1021,12 +1018,12 @@ def aggregate_impacts_with_measures(
     impacts: dict[ImpactKey, list[AssetImpactResult]],
     financial_model: FinancialModel,
     scenario: str,
-    key_year: Optional[int],
+    key_year: int | None,
     n_events: int = 50000,
     event_batch_sz: int = 1000,
-    insurance_provider: Optional[InsuranceDataProvider] = None,
+    insurance_provider: InsuranceDataProvider | None = None,
     retain_event_values: bool = False,
-    measure_factory: Optional[PortfolioMeasureFactory] = None,
+    measure_factory: PortfolioMeasureFactory | None = None,
 ) -> AggregationResults:
     """As aggregate_impacts, also calculating a measure for each portfolio (aggregation_id),
     gross and, if an insurance provider is supplied, net of insurance, from accumulators
@@ -1164,7 +1161,7 @@ class EventInsuranceProvider(Protocol):
 class SimpleEventInsuranceProvider(EventInsuranceProvider):
     def __init__(
         self,
-        insurance: Optional[InsuranceDataProvider],
+        insurance: InsuranceDataProvider | None,
         financials: FinancialDataProvider,
         all_acute_impacted_assets: list[Asset],
     ):
@@ -1230,7 +1227,7 @@ class UncorrelatedEventSeverityProvider(EventSeverityProvider):
     def next_inv_severities_in_batch(
         self, n_events: int, generator: np.random.Generator
     ) -> Generator[HazardSeverities, None, None]:
-        for hazard_type in self.n_severity_zones_by_hazard.keys():
+        for hazard_type in self.n_severity_zones_by_hazard:
             randoms = generator.random(
                 size=(self.n_severity_zones_by_hazard[hazard_type], n_events),
                 dtype=np.float32,
@@ -1244,7 +1241,7 @@ class UncorrelatedEventSeverityProvider(EventSeverityProvider):
         return self.severity_zone_to_asset_indices_by_hazard[hazard_type]
 
 
-class Events(object):
+class Events:
     def __init__(
         self,
         hazard_type: type[Hazard],

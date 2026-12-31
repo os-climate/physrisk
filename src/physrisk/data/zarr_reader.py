@@ -1,19 +1,12 @@
 import asyncio
 import logging
 import os
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import (
     Any,
-    Callable,
-    Coroutine,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Tuple,
     TypeVar,
-    Union,
 )
 
 import numpy as np
@@ -23,7 +16,7 @@ import zarr
 import zarr.api.asynchronous
 from affine import Affine
 from pyproj import Transformer
-from shapely import MultiPoint, Point, affinity, Polygon
+from shapely import MultiPoint, Point, Polygon, affinity
 from zarr import AsyncArray, AsyncGroup
 from zarr.core.codec_pipeline import BatchedCodecPipeline
 from zarr.registry import fully_qualified_name, register_pipeline
@@ -49,8 +42,8 @@ class _ChunkLimiter:
 
     def __init__(self) -> None:
         self.limit = 16
-        self._semaphore: Optional[asyncio.Semaphore] = None
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._semaphore: asyncio.Semaphore | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def set_limit(self, limit: int) -> None:
         # chunks already holding a slot release it to the previous semaphore
@@ -92,8 +85,8 @@ _configured = False
 
 
 def configure_zarr_concurrency(
-    decode_threads: Optional[int] = None,
-    max_chunks_in_flight: Optional[int] = None,
+    decode_threads: int | None = None,
+    max_chunks_in_flight: int | None = None,
 ) -> None:
     """Set the concurrency of hazard data reads, for hazard models and map tiles.
 
@@ -137,11 +130,11 @@ _ZARR_METADATA_KEYS = frozenset(
 class ArrayInfo:
     """Shape and attributes of a hazard array, without its data."""
 
-    shape: Tuple[int, ...]
+    shape: tuple[int, ...]
     attrs: Mapping[str, Any]
 
 
-def get_env(key: str, default: Optional[str] = None) -> str:
+def get_env(key: str, default: str | None = None) -> str:
     value = os.environ.get(key)
     if value is None:
         if default is not None:
@@ -162,9 +155,9 @@ class ZarrReader:
 
     def __init__(
         self,
-        store: Optional[StoreLike] = None,
-        path_provider: Optional[Callable[..., str]] = None,
-        get_env: Callable[[str, Optional[str]], str] = get_env,
+        store: StoreLike | None = None,
+        path_provider: Callable[..., str] | None = None,
+        get_env: Callable[[str, str | None], str] = get_env,
         cache_arrays: bool = True,
     ):
         """Create a ZarrReader.
@@ -196,9 +189,9 @@ class ZarrReader:
             configure_zarr_concurrency()
         self._store = store
         self._path_provider = path_provider
-        self._root: Optional[AsyncGroup] = None
+        self._root: AsyncGroup | None = None
         # only accessed on the zarr loop, so needs no lock
-        self._arrays: Optional[dict[str, AsyncArray]] = {} if cache_arrays else None
+        self._arrays: dict[str, AsyncArray] | None = {} if cache_arrays else None
 
     @staticmethod
     def _sync(coro: Coroutine[Any, Any, T]) -> T:
@@ -216,7 +209,7 @@ class ZarrReader:
             )
         return self._root
 
-    async def _get_node(self, path: str) -> Union[AsyncArray, AsyncGroup]:
+    async def _get_node(self, path: str) -> AsyncArray | AsyncGroup:
         group = await self._group()
         return await group.getitem(path) if path else group
 
@@ -270,14 +263,14 @@ class ZarrReader:
         return np.asarray(await z.getitem(selection))
 
     @staticmethod
-    def _get_spatial_metadata(z: Union[AsyncArray, ArrayInfo]) -> tuple[Affine, str]:
+    def _get_spatial_metadata(z: AsyncArray | ArrayInfo) -> tuple[Affine, str]:
         """Return the affine transform and CRS of an array."""
         t = z.attrs["transform_mat3x3"]
         transform = Affine(t[0], t[1], t[2], t[3], t[4], t[5])
         crs = z.attrs.get("crs", "epsg:4326")
         return transform, crs
 
-    def ls(self, path: str) -> List[str]:
+    def ls(self, path: str) -> list[str]:
         """List the arrays and groups in the group at path.
 
         The group need not have group metadata: map pyramids, for example, are
@@ -292,7 +285,7 @@ class ZarrReader:
         """
         return self._sync(self._ls(path))
 
-    async def _ls(self, path: str) -> List[str]:
+    async def _ls(self, path: str) -> list[str]:
         path = path.strip("/")
         store = (await self._group()).store
         return [
@@ -304,7 +297,7 @@ class ZarrReader:
     @classmethod
     def create_s3_zarr_store(
         cls,
-        get_env: Callable[[str, Optional[str]], str] = get_env,
+        get_env: Callable[[str, str | None], str] = get_env,
         max_pool_connections: int = 64,
     ) -> FsspecStore:
         """Create a read-only store for the hazard data in S3.
@@ -341,8 +334,8 @@ class ZarrReader:
     def get_curves(
         self,
         set_id: str,
-        longitudes: Union[np.ndarray, Sequence[float]],
-        latitudes: Union[np.ndarray, Sequence[float]],
+        longitudes: np.ndarray | Sequence[float],
+        latitudes: np.ndarray | Sequence[float],
         interpolation="floor",
     ):
         """Get intensity curve for each latitude and longitude coordinate pair.
@@ -364,8 +357,8 @@ class ZarrReader:
     async def get_curves_async(
         self,
         set_id: str,
-        longitudes: Union[np.ndarray, Sequence[float]],
-        latitudes: Union[np.ndarray, Sequence[float]],
+        longitudes: np.ndarray | Sequence[float],
+        latitudes: np.ndarray | Sequence[float],
         interpolation="floor",
     ):
         """Asynchronous version of get_curves."""
@@ -407,7 +400,7 @@ class ZarrReader:
 
     @staticmethod
     def _curves_selection(
-        z: Union[AsyncArray, ArrayInfo],
+        z: AsyncArray | ArrayInfo,
         n_index: int,
         longitudes,
         latitudes,
@@ -464,8 +457,8 @@ class ZarrReader:
     def in_bounds(
         self,
         set_id: str,
-        longitudes: Union[np.ndarray, Sequence[float]],
-        latitudes: Union[np.ndarray, Sequence[float]],
+        longitudes: np.ndarray | Sequence[float],
+        latitudes: np.ndarray | Sequence[float],
         interpolation: str = "floor",
     ):
         """Return whether coordinates lie within a hazard array.
@@ -487,8 +480,8 @@ class ZarrReader:
     async def in_bounds_async(
         self,
         set_id: str,
-        longitudes: Union[np.ndarray, Sequence[float]],
-        latitudes: Union[np.ndarray, Sequence[float]],
+        longitudes: np.ndarray | Sequence[float],
+        latitudes: np.ndarray | Sequence[float],
         interpolation: str = "floor",
     ):
         """Asynchronous version of in_bounds."""
@@ -533,16 +526,16 @@ class ZarrReader:
         )
 
     @staticmethod
-    def get_index_dimension_name(z: Union[ArrayInfo, AsyncArray, zarr.Array]) -> str:
+    def get_index_dimension_name(z: ArrayInfo | AsyncArray | zarr.Array) -> str:
         # if dimensions attribute is present, assume that the first index
         # is the non-spatial one.
         return z.attrs.get("dimensions", ["index"])[0]
 
     def get_index_values(
-        self, z: Union[ArrayInfo, AsyncArray, zarr.Array]
-    ) -> Tuple[List[Any], str]:
+        self, z: ArrayInfo | AsyncArray | zarr.Array
+    ) -> tuple[list[Any], str]:
         index_dim_name = self.get_index_dimension_name(z)
-        index_values: List[Any] = z.attrs.get(index_dim_name + "_values", [0])
+        index_values: list[Any] = z.attrs.get(index_dim_name + "_values", [0])
         index_units = z.attrs.get(index_dim_name + "_units", "default")
         if index_values is None:
             index_values = [0]  # type: ignore
@@ -597,7 +590,7 @@ class ZarrReader:
 
     @staticmethod
     def _max_curves_selection(
-        z: Union[AsyncArray, ArrayInfo],
+        z: AsyncArray | ArrayInfo,
         n_index: int,
         shapes: Sequence[Polygon],
         interpolation: str,
@@ -690,7 +683,7 @@ class ZarrReader:
     def _max_curves_from_data(
         data: np.ndarray,
         image_coords: np.ndarray,
-        points_per_shape: List[int],
+        points_per_shape: list[int],
         n_index: int,
         interpolation: str,
     ) -> np.ndarray:
@@ -854,9 +847,7 @@ class ZarrReader:
             data = np.nan_to_num(data, 0)
             w_good = w * mask
             w_good_sum = np.transpose(
-                np.sum(w_good, axis=1).reshape(
-                    tuple([1]) + np.sum(w_good, axis=1).shape
-                ),
+                np.sum(w_good, axis=1).reshape((1,) + np.sum(w_good, axis=1).shape),
                 axes=(1, 0, 2),
             )
             w_used = np.divide(w_good, np.where(w_good_sum == 0.0, np.nan, w_good_sum))
@@ -892,7 +883,7 @@ class ZarrReader:
         crs: str,
         transform: Affine,
         apply_pixel_center_offset: bool,
-        shape: Optional[Tuple[int, ...]] = None,
+        shape: tuple[int, ...] | None = None,
     ):
         """Transform geographic coordinates into fractional raster coordinates.
 
@@ -915,15 +906,17 @@ class ZarrReader:
             x, y = longitudes, latitudes
         coords = np.vstack((x, y, np.ones(len(longitudes))))  # type: ignore
         # check a special legacy case:
-        if shape is not None and crs.lower() == "epsg:4326":
-            if ((transform * (shape[2], shape[1]))[0] > 180) and (
-                (transform * (0, 0))[0] >= 0.0
-            ):
-                # detect if transform convention expects longitude in range [0, 360]
-                coords = np.vstack((x % 360.0, y, np.ones(len(longitudes))))
-                logger.warning(
-                    "Detected transform convention with longitude in range [0, 360]. Adjusting input longitudes accordingly."
-                )
+        if (
+            shape is not None
+            and crs.lower() == "epsg:4326"
+            and (transform * (shape[2], shape[1]))[0] > 180
+            and (transform * (0, 0))[0] >= 0.0
+        ):
+            # detect if transform convention expects longitude in range [0, 360]
+            coords = np.vstack((x % 360.0, y, np.ones(len(longitudes))))
+            logger.warning(
+                "Detected transform convention with longitude in range [0, 360]. Adjusting input longitudes accordingly."
+            )
         inv_trans = ~transform
         mat = np.array(inv_trans).reshape(3, 3)
         image_coords = mat @ coords

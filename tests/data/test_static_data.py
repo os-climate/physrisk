@@ -3,7 +3,7 @@ from physrisk.data.inventory import EmbeddedInventory
 
 def test_get_indicator_id_display_names():
     inventory = EmbeddedInventory()
-    indicator_ids = set(r.indicator_id for r in inventory.resources.values())
+    indicator_ids = {r.indicator_id for r in inventory.resources.values()}
     static_mappings = {
         "days/above/35C": "Days per year with maximum temperature above 35C",
         "days_wbgt_above": "Days with wet bulb globe temperature above threshold",

@@ -1,18 +1,11 @@
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import (
     Any,
-    Dict,
-    List,
     NamedTuple,
-    Optional,
     Protocol,
-    Sequence,
-    Set,
-    Tuple,
-    Type,
-    Union,
 )
 
 import numpy as np
@@ -38,17 +31,15 @@ from physrisk.kernel.vulnerability_model import VulnerabilityModelSelector
 # import concurrent.futures
 
 
-Impact = Dict[Tuple[Asset, type], AssetImpactResult]  # the key is (Asset, Hazard type)
+Impact = dict[tuple[Asset, type], AssetImpactResult]  # the key is (Asset, Hazard type)
 
 # portfolio_quantities keyed by (scenario, year) then by RiskQuantityKey
-PortfolioQuantities = Dict[
-    Tuple[str, Optional[int]], Dict["RiskQuantityKey", "Quantity"]
-]
+PortfolioQuantities = dict[tuple[str, int | None], dict["RiskQuantityKey", "Quantity"]]
 
 
 class BatchId(NamedTuple):
     scenario: str
-    key_year: Optional[int]
+    key_year: int | None
 
 
 class QuantityType(str, Enum):
@@ -60,10 +51,10 @@ class QuantityType(str, Enum):
 
 
 class RiskQuantityKey(NamedTuple):
-    quantity: Optional[QuantityType] = None
-    asset: Optional[Asset] = None
-    aggregation_id: Optional[str] = None
-    hazard_type: Optional[type[Hazard]] = None
+    quantity: QuantityType | None = None
+    asset: Asset | None = None
+    aggregation_id: str | None = None
+    hazard_type: type[Hazard] | None = None
     # True for quantities net of mitigation (e.g. insurance claim payments); False for gross
     mitigated: bool = False
 
@@ -71,7 +62,7 @@ class RiskQuantityKey(NamedTuple):
 @dataclass(frozen=True)
 class Quantity:
     # per-event values, if retained; a 0-d array (scalar) if the same in every event
-    values: Optional[npt.NDArray[np.floating[Any]]]
+    values: npt.NDArray[np.floating[Any]] | None
     exceedance_curve: ExceedanceCurve
     mean: float
     semi_standard_deviation: float
@@ -94,12 +85,12 @@ class MeasureKey(NamedTuple):
     mitigated is True for measures calculated net of mitigation (e.g. insurance claim payments).
     """
 
-    asset: Optional[Asset]
+    asset: Asset | None
     scenario: str
-    year: Optional[int]
-    hazard_type: Optional[Type[Hazard]]
-    hazard_indicator_id: Optional[str] = None
-    aggregation_id: Optional[str] = None
+    year: int | None
+    hazard_type: type[Hazard] | None
+    hazard_indicator_id: str | None = None
+    aggregation_id: str | None = None
     mitigated: bool = False
 
 
@@ -108,7 +99,7 @@ class Measure:
     score: int
     measure_0: float
     definition: ScoreBasedRiskMeasureDefinition  # reference to single instance of ScoreBasedRiskMeasureDefinition
-    measure_1: Optional[float] = None
+    measure_1: float | None = None
 
 
 class PortfolioRiskMeasureCalculator(Protocol):
@@ -118,8 +109,8 @@ class PortfolioRiskMeasureCalculator(Protocol):
     """
 
     def get_definition(
-        self, hazard_type: Optional[type[Hazard]] = None, mitigated: bool = False
-    ) -> Optional[ScoreBasedRiskMeasureDefinition]:
+        self, hazard_type: type[Hazard] | None = None, mitigated: bool = False
+    ) -> ScoreBasedRiskMeasureDefinition | None:
         """Definition of the portfolio-level measure. If mitigated is True, the definition of the
         measure calculated net of mitigation (e.g. insurance claim payments), or None if no such
         measure is calculated."""
@@ -128,8 +119,8 @@ class PortfolioRiskMeasureCalculator(Protocol):
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[dict[MeasureKey, Measure], PortfolioQuantities]:
         """Calculate portfolio-level measures. If include_mitigated is True, measures and quantities
@@ -146,7 +137,7 @@ class NullAssetBasedPortfolioRiskMeasureCalculator(PortfolioRiskMeasureCalculato
     """Calculates portfolio score-based risk measures from asset-level score-based risk measures only."""
 
     def get_definition(
-        self, hazard_type: Optional[Type[Hazard]] = None, mitigated: bool = False
+        self, hazard_type: type[Hazard] | None = None, mitigated: bool = False
     ):
         if mitigated:
             return None
@@ -157,10 +148,14 @@ class NullAssetBasedPortfolioRiskMeasureCalculator(PortfolioRiskMeasureCalculato
     def calculate_risk_measures(
         self,
         financial_data_provider: FinancialDataProvider,
-        asset_level_measures: dict[MeasureKey, Measure] = {},
-        impacts: dict[ImpactKey, list[AssetImpactResult]] = {},
+        asset_level_measures: dict[MeasureKey, Measure] | None = None,
+        impacts: dict[ImpactKey, list[AssetImpactResult]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[dict[MeasureKey, Measure], PortfolioQuantities]:
+        if impacts is None:
+            impacts = {}
+        if asset_level_measures is None:
+            asset_level_measures = {}
         return {}, {}
 
     def asset_level_measures_required(self) -> bool:
@@ -200,7 +195,6 @@ class RiskModel:
         include_mitigated: bool = False,
     ):
         """Calculate risk measures for a set of assets, scenarios, and years."""
-        ...
 
     def _calculate_all_impacts(
         self,
@@ -226,7 +220,7 @@ class RiskModel:
 class RiskMeasureCalculator(Protocol):
     def calc_measure(
         self,
-        hazard_type: Type[Hazard],
+        hazard_type: type[Hazard],
         base_impacts: Sequence[AssetImpactResult],
         impacts: Sequence[AssetImpactResult],
     ) -> Measure | dict[str | None, Measure]:
@@ -250,18 +244,18 @@ class RiskMeasureCalculator(Protocol):
         ...
 
     def get_definition(
-        self, hazard_type: Type[Hazard], hazard_indicator_id: Optional[str] = None
+        self, hazard_type: type[Hazard], hazard_indicator_id: str | None = None
     ) -> ScoreBasedRiskMeasureDefinition: ...
 
-    def supported_hazards(self) -> Set[type]: ...
+    def supported_hazards(self) -> set[type]: ...
 
     def aggregate_risk_measures(
         self,
-        measures: Dict[MeasureKey, Measure],
+        measures: dict[MeasureKey, Measure],
         assets: Sequence[Asset],
         prosp_scens: Sequence[str],
         years: Sequence[int],
-    ) -> Dict[MeasureKey, Measure]:
+    ) -> dict[MeasureKey, Measure]:
         """The RiskMeasureCalculator can aggregate child hazards into parent hazards
         or proxy one hazard to another. If no aggregation or proxying is needed, the measures
         input is returned unchanged.
@@ -282,14 +276,13 @@ class RiskMeasuresFactory(Protocol):
 
     def asset_calculators(
         self, use_case_id: str
-    ) -> Dict[Type[Asset], RiskMeasureCalculator]:
+    ) -> dict[type[Asset], RiskMeasureCalculator]:
         """Get risk measure calculators for asset types.
 
         Args:
             use_case_id (Optional[str]): Optional use case ID to filter calculators.
 
         """
-        pass
 
     def portfolio_calculator(self, use_case_id: str) -> PortfolioRiskMeasureCalculator:
         pass
@@ -302,7 +295,7 @@ class PortfolioRiskModel(RiskModel):
         self,
         hazard_model: HazardModel,
         vulnerability_model_selector: VulnerabilityModelSelector,
-        measure_calculators: Dict[type[Asset], RiskMeasureCalculator],
+        measure_calculators: dict[type[Asset], RiskMeasureCalculator],
         portfolio_measure_calculator: PortfolioRiskMeasureCalculator = NullAssetBasedPortfolioRiskMeasureCalculator(),
     ):
         """Risk model that calculates risk measures at asset level and portfolio level.
@@ -332,7 +325,7 @@ class PortfolioRiskModel(RiskModel):
     def populate_measure_definitions(
         self,
         assets: Sequence[Asset],
-        hazard_type_indicators: dict[type[Hazard], set[str]] = {},
+        hazard_type_indicators: dict[type[Hazard], set[str]] | None = None,
         include_mitigated: bool = False,
     ) -> tuple[
         dict[type[Hazard], list[str]],
@@ -340,6 +333,8 @@ class PortfolioRiskModel(RiskModel):
         dict[tuple[type[Hazard], str], list[str]],
     ]:
         # the identifiers of the score-based risk measures used for each asset, for each hazard type
+        if hazard_type_indicators is None:
+            hazard_type_indicators = {}
         measure_ids_for_hazard: dict[type[Hazard], list[str]] = {}
         measure_ids_for_hazard_drilldown: dict[tuple[type[Hazard], str], list[str]] = {}
         # one
@@ -347,15 +342,13 @@ class PortfolioRiskModel(RiskModel):
         # match to specific asset and if no match then use the generic calculator assigned to Asset
         used_calcs = {c for c in calcs_by_asset if c is not None}
 
-        all_supported_hazards = set(
-            h for c in used_calcs for h in c.supported_hazards()
-        )
+        all_supported_hazards = {h for c in used_calcs for h in c.supported_hazards()}
         # get all measures
         measure_id_lookup = {
             cal: f"measure_{i}"
             for (i, cal) in enumerate(
                 sorted(
-                    set(
+                    {
                         item
                         for item in (
                             cal.get_definition(
@@ -370,8 +363,8 @@ class PortfolioRiskModel(RiskModel):
                             for cal in used_calcs
                         )
                         if item is not None
-                    ),
-                    key=lambda c: list(sorted(c.hazard_types))[0],
+                    },
+                    key=lambda c: min(c.hazard_types),
                 )
             )
         }
@@ -394,9 +387,9 @@ class PortfolioRiskModel(RiskModel):
                     )
 
         def get_measure_id(
-            measure_calc: Union[RiskMeasureCalculator, None],
+            measure_calc: RiskMeasureCalculator | None,
             hazard_type: type[Hazard],
-            hazard_indicator_id: Optional[str] = None,
+            hazard_indicator_id: str | None = None,
         ):
             if measure_calc is None:
                 return "na"
@@ -467,9 +460,9 @@ class PortfolioRiskModel(RiskModel):
         impacts = self._calculate_all_impacts(
             assets, scenarios, years, include_histo=True
         )
-        measures: Dict[MeasureKey, Measure] = {}
-        aggregated_measures: Dict[MeasureKey, Measure] = {}
-        measure_calc_assets: Dict[RiskMeasureCalculator, List[Asset]] = defaultdict(
+        measures: dict[MeasureKey, Measure] = {}
+        aggregated_measures: dict[MeasureKey, Measure] = {}
+        measure_calc_assets: dict[RiskMeasureCalculator, list[Asset]] = defaultdict(
             list
         )
         for asset in assets:
@@ -540,7 +533,7 @@ class PortfolioRiskModel(RiskModel):
         aggregated_measures.update(portfolio_measures)
         return impacts, aggregated_measures, portfolio_quantities
 
-    def _calculator_for_asset(self, asset: Asset) -> Optional[RiskMeasureCalculator]:
+    def _calculator_for_asset(self, asset: Asset) -> RiskMeasureCalculator | None:
         return self._asset_level_measure_calculators.get(
             type(asset), self._asset_level_measure_calculators.get(Asset, None)
         )

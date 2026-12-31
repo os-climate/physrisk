@@ -1,15 +1,11 @@
 import asyncio
-
-import numpy as np
-import pytest
 import json
 from unittest.mock import patch
 
 import aiohttp
+import numpy as np
+import pytest
 import shapely.wkt
-from physrisk.kernel.assets import Asset
-from physrisk.kernel.hazard_model import HazardDataRequest, HazardEventDataResponse
-from physrisk.kernel.hazards import PluvialInundation, RiverineInundation
 
 from physrisk.data.geocode import Geocoder
 from physrisk.hazard_models.credentials_provider import EnvCredentialsProvider
@@ -19,7 +15,9 @@ from physrisk.hazard_models.jba_hazard_model import (
     JBACacheKey,
     JBAHazardModel,
 )
-
+from physrisk.kernel.assets import Asset
+from physrisk.kernel.hazard_model import HazardDataRequest, HazardEventDataResponse
+from physrisk.kernel.hazards import PluvialInundation, RiverineInundation
 from tests.conftest import cache_store_tests
 
 
@@ -274,7 +272,7 @@ def test_jba_cache_stores_asset_lat_lon():
     def fake_post(session, url, json, **kwargs):
         sent_payloads.append(json)
         body = [
-            {"id": g["id"], "stats": stats, **{s: stats for s in model.jba_scenarios}}
+            {"id": g["id"], "stats": stats, **dict.fromkeys(model.jba_scenarios, stats)}
             for g in json["geometries"]
         ]
         return _FakeJBAResponse(body)

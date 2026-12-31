@@ -1,6 +1,6 @@
 """Test asset impact calculations."""
 
-from typing import Dict, Optional, Sequence, Type
+from collections.abc import Sequence
 
 import numpy as np
 from dependency_injector import providers
@@ -17,8 +17,8 @@ from physrisk.api.v1.scoring_schemes import (
     map_to_original_category,
 )
 from physrisk.container import Container
-from physrisk.data.scenario_year_resolution import resolve_exact_year
 from physrisk.data.pregenerated_hazard_model import ZarrHazardModel
+from physrisk.data.scenario_year_resolution import resolve_exact_year
 from physrisk.hazard_models.core_hazards import get_default_hazard_resource_selector
 from physrisk.kernel.assets import Asset, RealEstateAsset
 from physrisk.kernel.hazard_model import HazardModelFactory
@@ -46,6 +46,8 @@ from physrisk.kernel.risk import (
 from physrisk.kernel.vulnerability_model import (
     CascadingVulnerabilityModelSelector,
     VulnerabilityModelSelector,
+)
+from physrisk.kernel.vulnerability_model import (
     VulnerabilityModelSelectorFactory as PVulnerabilityModelSelectorFactory,
 )
 from physrisk.requests import _create_risk_measures
@@ -173,7 +175,7 @@ def test_risk_indicator_model():
         {RealEstateAsset: RealEstateToyRiskMeasures()},
         NullAssetBasedPortfolioRiskMeasureCalculator(),
     )
-    measure_ids_for_asset, definitions, measure_ids_for_asset_drilldown = (
+    measure_ids_for_asset, definitions, _measure_ids_for_asset_drilldown = (
         model.populate_measure_definitions(assets)
     )
     _, measures, _ = model.calculate_risk_measures(
@@ -209,7 +211,7 @@ def test_risk_indicator_model():
     asset_scores, measures, definitions = helper.get_measure(
         "CoastalInundation", scenarios[0], years[0]
     )
-    label, description = helper.get_score_details(asset_scores[0], definitions[0])
+    _label, _description = helper.get_score_details(asset_scores[0], definitions[0])
     assert asset_scores[0] == 4
 
 
@@ -543,10 +545,12 @@ def test_generic_model_via_requests_default_vulnerability():
     class TestHazardModelFactory(HazardModelFactory):
         def hazard_model(
             self,
-            interpolation: Optional[str] = "floor",
-            provider_max_requests: Dict[str, int] = {},
+            interpolation: str | None = "floor",
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     container.override_providers(
@@ -579,7 +583,7 @@ def test_generic_model_via_requests_default_vulnerability():
     class TestMeasuresWithHazardIndicatorID(RiskMeasureCalculator):
         def calc_measure(
             self,
-            hazard_type: Type[Hazard],
+            hazard_type: type[Hazard],
             base_impact: Sequence[AssetImpactResult],
             impact: Sequence[AssetImpactResult],
         ) -> Measure | dict[str | None, Measure]:
@@ -635,7 +639,7 @@ def test_generic_model():
         {Asset: generic_measures, RealEstateAsset: generic_measures},
         NullAssetBasedPortfolioRiskMeasureCalculator(),
     )
-    measure_ids_for_asset, definitions, _ = model.populate_measure_definitions(assets)
+    _measure_ids_for_asset, _definitions, _ = model.populate_measure_definitions(assets)
     _, measures, _ = model.calculate_risk_measures(
         assets, scenarios=scenarios, years=years
     )
@@ -723,10 +727,12 @@ def test_generic_model_via_requests_custom():
     class TestHazardModelFactory(HazardModelFactory):
         def hazard_model(
             self,
-            interpolation: Optional[str] = "floor",
-            provider_max_requests: Dict[str, int] = {},
+            interpolation: str | None = "floor",
+            provider_max_requests: dict[str, int] | None = None,
             interpolate_years: bool = False,
         ):
+            if provider_max_requests is None:
+                provider_max_requests = {}
             return hazard_model
 
     class TestVulnerabilityModelSelectorFactory(PVulnerabilityModelSelectorFactory):
